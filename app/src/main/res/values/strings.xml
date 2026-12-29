@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nagu</string>
+    <string name="widget_label">Nagu tasks</string>
+    <string name="tile_label">Add task</string>
+</resources>

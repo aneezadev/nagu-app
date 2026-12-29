@@ -1,0 +1,43 @@
+name: Build Nagu for Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build the app
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Name the install file
+        run: cp app/build/outputs/apk/release/app-release.apk nagu.apk
+
+      - name: Put it on the Releases page
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Nagu for Android (build ${{ github.run_number }})
+          body: |
+            Open this page on your Android phone and tap **nagu.apk** to download and install Nagu.
+            Always-current link: https://github.com/${{ github.repository }}/releases/latest/download/nagu.apk
+          files: nagu.apk
+          make_latest: true

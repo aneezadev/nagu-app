@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="NaguTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#FF4B3E</item>
+        <item name="android:colorPrimaryDark">#E0352A</item>
+        <item name="android:colorAccent">#00B8A9</item>
+        <item name="android:statusBarColor">#FFD23F</item>
+        <item name="android:navigationBarColor">#FFD23F</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#FFD23F</item>
+    </style>
+
+    <style name="NaguDialog" parent="@android:style/Theme.Material.Light.Dialog.NoActionBar.MinWidth">
+        <item name="android:colorAccent">#00B8A9</item>
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+</resources>
