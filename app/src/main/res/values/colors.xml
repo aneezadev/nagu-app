@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="icon_bg">#FFD23F</color>
+    <!-- Sticker Journal palette (light). Dark versions are in values-night. -->
+    <color name="icon_bg">#FBF6EC</color>
+    <color name="paper">#FBF6EC</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#2B2833</color>
+    <color name="line">#2B2833</color>
+    <color name="mute">#625B6B</color>
+    <color name="accent">#3FA374</color>
+    <color name="tape_ink">#2B2833</color>
+    <color name="tape_mustard">#F6C95E</color>
+    <color name="tape_pink">#F7B5C2</color>
+    <color name="tape_mint">#A8DDBF</color>
 </resources>

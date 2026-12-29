@@ -37,13 +37,14 @@ public class AddActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.init(this);
         ScrollView scroll = new ScrollView(this);
         LinearLayout root = Ui.col(this);
         int pad = Ui.dp(this, 20);
         root.setPadding(pad, pad, pad, pad);
         scroll.addView(root);
 
-        root.addView(Ui.text(this, "Tell Nagu what to do", 22, true, Ui.INK));
+        root.addView(Ui.hand(this, "Tell Nagu what to do", 28, Ui.INK));
 
         LinearLayout qrow = Ui.row(this);
         q = new EditText(this);
@@ -53,10 +54,10 @@ public class AddActivity extends Activity {
         q.setMinLines(2);
         q.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         q.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        q.setBackground(Ui.box(this, Ui.WHITE, 14, 3));
+        q.setBackground(Ui.box(this, Ui.CARD, 14, 3));
         q.setPadding(pad / 2, pad / 2, pad / 2, pad / 2);
         qrow.addView(q, Ui.weight(this, 1, 0));
-        Button mic = Ui.button(this, "Say it", Ui.RED, Ui.WHITE);
+        Button mic = Ui.button(this, "Say it", Ui.PINK_T, Ui.CARD);
         qrow.addView(mic, Ui.wrap(this, 8));
         root.addView(qrow, Ui.full(this, 12));
 
@@ -67,8 +68,8 @@ public class AddActivity extends Activity {
         root.addView(daily, Ui.full(this, 8));
 
         LinearLayout times = Ui.row(this);
-        startBtn = Ui.button(this, "Starts: now", Ui.WHITE, Ui.INK);
-        dueBtn = Ui.button(this, "Deadline: none", Ui.WHITE, Ui.INK);
+        startBtn = Ui.button(this, "Starts: now", Ui.CARD, Ui.INK);
+        dueBtn = Ui.button(this, "Deadline: none", Ui.CARD, Ui.INK);
         times.addView(startBtn, Ui.weight(this, 1, 0));
         times.addView(dueBtn, Ui.weight(this, 1, 8));
         root.addView(times, Ui.full(this, 8));
@@ -80,7 +81,7 @@ public class AddActivity extends Activity {
         every.setTextSize(18);
         every.setTextColor(Ui.INK);
         every.setGravity(Gravity.CENTER);
-        every.setBackground(Ui.box(this, Ui.WHITE, 12, 3));
+        every.setBackground(Ui.box(this, Ui.CARD, 12, 3));
         every.setText(String.valueOf(Nagger.defaultEvery(this, 0, System.currentTimeMillis())));
         er.addView(every, new LinearLayout.LayoutParams(Ui.dp(this, 72), Ui.dp(this, 48)));
         er.addView(Ui.text(this, "minutes", 16, true, Ui.INK), Ui.wrap(this, 8));
@@ -92,8 +93,8 @@ public class AddActivity extends Activity {
         root.addView(preview, Ui.full(this, 12));
 
         LinearLayout acts = Ui.row(this);
-        Button add = Ui.button(this, "Add it. Nag me!", Ui.TEAL, Ui.INK);
-        Button cancel = Ui.button(this, "Cancel", Ui.WHITE, Ui.INK);
+        Button add = Ui.button(this, "Add it. Nag me!", Ui.MINT, Ui.INK);
+        Button cancel = Ui.button(this, "Cancel", Ui.CARD, Ui.INK);
         acts.addView(add, Ui.weight(this, 1, 0));
         acts.addView(cancel, Ui.wrap(this, 8));
         root.addView(acts, Ui.full(this, 14));

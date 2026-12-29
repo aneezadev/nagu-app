@@ -44,6 +44,7 @@ public class BubbleService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        Ui.init(this);
         Nagger.channels(this);
         PendingIntent hide = PendingIntent.getBroadcast(this, 301, new Intent(this, ActionReceiver.class).setAction("app.nagu.HIDE_BUBBLE"),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -74,14 +75,14 @@ public class BubbleService extends Service {
         view = new FrameLayout(this);
         face = new ImageView(this);
         face.setImageResource(R.drawable.nagu_calm);
-        face.setBackground(Ui.box(this, Ui.SUN, 32, 3));
+        face.setBackground(Ui.box(this, Ui.CARD, 32, 3));
         int p = Ui.dp(this, 6);
         face.setPadding(p, p, p, p);
         face.setContentDescription("Add a task");
         view.addView(face, new FrameLayout.LayoutParams(size, size));
-        badge = Ui.text(this, "", 13, true, Ui.WHITE);
+        badge = Ui.text(this, "", 13, true, Ui.TAPE_INK);
         badge.setGravity(Gravity.CENTER);
-        badge.setBackground(Ui.box(this, Ui.RED, 12, 2));
+        badge.setBackground(Ui.box(this, Ui.PINK_T, 12, 2));
         badge.setMinWidth(Ui.dp(this, 24));
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 24), Gravity.TOP | Gravity.END);
         view.addView(badge, bl);
@@ -133,7 +134,7 @@ public class BubbleService extends Service {
         face.setImageResource(live.isEmpty() ? R.drawable.nagu_calm : Ui.faceFor(top));
         badge.setText(String.valueOf(live.size()));
         badge.setVisibility(live.isEmpty() ? TextView.GONE : TextView.VISIBLE);
-        face.setBackground(Ui.box(this, top >= 2 ? Ui.RED : Ui.SUN, 32, 3));
+        face.setBackground(Ui.box(this, top >= 2 ? Ui.PINK_T : Ui.CARD, 32, 3));
     }
 
     @Override

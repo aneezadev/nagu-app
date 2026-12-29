@@ -318,7 +318,7 @@ public final class Nagger {
         Icon ic = Icon.createWithResource(c, R.drawable.ic_stat);
         Notification.Builder b = new Notification.Builder(c, Store.sound(c) ? CH_LOUD : CH_QUIET)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setColor(0xFFFF4B3E)
+                .setColor(0xFFE8707D)
                 .setContentTitle(it.title)
                 .setContentText(ln)
                 .setStyle(new Notification.BigTextStyle().bigText(ln + "\n" + mt))

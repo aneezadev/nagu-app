@@ -119,7 +119,7 @@ function party(d) {
   let line = PARTY[Math.floor(Math.random() * PARTY.length)]; if (d.who) line = `${d.who} will be happy. ${line}`;
   chime(); speak(line);
   const el = $('#party'); el.hidden = false; $('#pFace').innerHTML = face('proud'); $('#pLine').textContent = line; $('#pPts').textContent = 'Done';
-  const cols = ['#FF4B3E', '#00B8A9', '#3D7BFF', '#FF8A1F', '#F0509E', '#FFD23F'];
+  const cols = ['#F6C95E', '#F7B5C2', '#A8DDBF', '#B9D4F5', '#D5C6F2', '#FF9F8A'];
   $('#confetti').innerHTML = Array.from({ length: 40 }, (_, i) => `<i style="left:${(Math.random() * 100).toFixed(1)}%;background:${cols[i % 6]};animation-delay:${(Math.random() * .6).toFixed(2)}s;animation-duration:${(1.6 + Math.random() * 1.4).toFixed(2)}s"></i>`).join('');
   clearTimeout(party.t); party.t = setTimeout(() => { el.hidden = true; }, 2600);
 }

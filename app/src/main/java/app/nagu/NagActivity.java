@@ -67,9 +67,11 @@ public class NagActivity extends Activity {
         int lv = Nagger.level(this, it, now);
         String line = Nagger.line(this, it, now);
 
-        int bg = lv >= 3 ? 0xFFD7263D : lv == 2 ? Ui.RED : Ui.SUN;
+        Ui.init(this);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(bg);
+        if (lv >= 3) scroll.setBackgroundColor(Ui.CORAL);
+        else if (lv == 2) scroll.setBackgroundColor(Ui.PINK_T);
+        else scroll.setBackground(new Ui.Paper(this));
         scroll.setFillViewport(true);
         LinearLayout root = Ui.col(this);
         root.setGravity(Gravity.CENTER);
@@ -77,45 +79,51 @@ public class NagActivity extends Activity {
         root.setPadding(p, p * 2, p, p);
         scroll.addView(root);
 
-        LinearLayout card = Ui.card(this, Ui.WHITE);
+        LinearLayout card = Ui.card(this, Ui.CARD);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         root.addView(card, Ui.full(this, 0));
 
+        TextView heyYou = Ui.tape(this, lv >= 3 ? "HEY! YOU!" : "hey, you!", Ui.MUSTARD, -3f);
+        LinearLayout.LayoutParams hl = Ui.wrap(this, 0);
+        hl.topMargin = Ui.dp(this, 4);
+        card.addView(heyYou, hl);
+
         ImageView face = new ImageView(this);
         face.setImageResource(Ui.faceFor(lv));
-        card.addView(face, new LinearLayout.LayoutParams(Ui.dp(this, 150), Ui.dp(this, 150)));
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(Ui.dp(this, 160), Ui.dp(this, 160));
+        fl.topMargin = Ui.dp(this, 12);
+        card.addView(face, fl);
 
-        TextView say = Ui.text(this, line, 22, true, Ui.INK);
-        say.setGravity(Gravity.CENTER);
-        card.addView(say, Ui.full(this, 10));
-
-        TextView title = Ui.text(this, it.title, 30, true, Ui.INK);
+        TextView title = Ui.hand(this, it.title, 40, Ui.INK);
         title.setGravity(Gravity.CENTER);
-        title.setBackground(Ui.box(this, 0xFFFFE36E, 12, 3));
-        title.setPadding(p, p / 4, p, p / 4);
-        title.setRotation(-1.5f);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        tl.topMargin = Ui.dp(this, 12);
-        card.addView(title, tl);
+        title.setLineSpacing(0, 0.9f);
+        card.addView(title, Ui.full(this, 10));
 
-        TextView meta = Ui.text(this, Nagger.meta(this, it, now), 15, true, Ui.MUTE);
+        TextView say = Ui.text(this, line, 17, true, Ui.INK);
+        say.setGravity(Gravity.CENTER);
+        say.setBackground(Ui.sticker(this, Ui.CARD, 16, 3, 4, false));
+        say.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 19), Ui.dp(this, 16));
+        card.addView(say, Ui.full(this, 12));
+
+        TextView meta = Ui.text(this, Nagger.meta(this, it, now), 14, false, Ui.MUTE);
         meta.setGravity(Gravity.CENTER);
         card.addView(meta, Ui.full(this, 10));
 
         buttons = Ui.col(this);
-        Button done = Ui.button(this, "I did it!", Ui.TEAL, Ui.INK);
-        done.setTextSize(22);
-        done.setMinHeight(Ui.dp(this, 62));
-        Button later = Ui.button(this, "Not yet. Remind me in " + it.every + " min", Ui.WHITE, Ui.INK);
+        Button done = Ui.button(this, "I did it!", Ui.MINT, Ui.INK);
+        Ui.useHand(done, 28);
+        done.setMinHeight(Ui.dp(this, 64));
+        done.setMinimumHeight(Ui.dp(this, 64));
+        Button later = Ui.button(this, "Not yet. Remind me in " + it.every + " min", Ui.CARD, Ui.INK);
         buttons.addView(done, Ui.full(this, 0));
         buttons.addView(later, Ui.full(this, 10));
         card.addView(buttons, Ui.full(this, 16));
 
         confirm = Ui.col(this);
-        TextView q = Ui.text(this, "Really done? Nagu trusts you\u2026 mostly.", 20, true, Ui.INK);
+        TextView q = Ui.hand(this, "Really done? Nagu trusts you\u2026 mostly.", 24, Ui.INK);
         q.setGravity(Gravity.CENTER);
-        Button yes = Ui.button(this, "Yes, it's really done", Ui.TEAL, Ui.INK);
-        Button no = Ui.button(this, "Okay, not yet", Ui.WHITE, Ui.INK);
+        Button yes = Ui.button(this, "Yes, it's really done", Ui.MINT, Ui.INK);
+        Button no = Ui.button(this, "Okay, not yet", Ui.CARD, Ui.INK);
         confirm.addView(q, Ui.full(this, 0));
         confirm.addView(yes, Ui.full(this, 10));
         confirm.addView(no, Ui.full(this, 10));

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nagu reminders</title>
 <meta name="description" content="A stubborn reminder app that nags until you're done.">
-<meta name="theme-color" content="#FFD23F">
+<meta name="theme-color" content="#FBF6EC" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1B2131" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nagu">
@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 <style>body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}.fab{bottom:max(20px,env(safe-area-inset-bottom))}</style>
 </head>
@@ -38,7 +38,7 @@
   <button id="soundPill" hidden>Tap to turn my sound on</button>
   <span id="syncPill" class="pill">Connecting…</span>
  </div>
- <nav class="tabs wrap" aria-label="Sections"><a href="#now" data-v="now">Now</a><a href="#daily" data-v="daily">Habits</a><a href="#report" data-v="report">Weekly report</a><a href="#settings" data-v="settings">Settings</a></nav>
+ <nav class="tabs wrap" aria-label="Sections"><a href="#now" data-v="now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3 2 6M19 3l3 3"/></svg><span>Now</span></a><a href="#daily" data-v="daily"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Habits</span></a><a href="#report" data-v="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Report</span></a><a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Settings</span></a></nav>
 </header>
 
 <main id="v-now" class="view">
@@ -73,7 +73,7 @@
 <main id="v-report" class="view wrap" hidden>
  <div class="rhead"><button id="wPrev" aria-label="Previous week">‹</button><div><h1 id="wTitle">This week</h1><p id="wRange" class="rng"></p></div><button id="wNext" aria-label="Next week">›</button></div>
  <section class="card rtop"><div class="gradebox"><div id="wFace" class="gf"></div><div><div id="wGrade" class="grade">?</div><p id="wVerdict"></p></div></div><div id="wFigs" class="figs"></div></section>
- <section class="card rc" style="margin-top:16px"><h2>Day by day: finished in teal, missed in red</h2><div id="wBars" class="bars"></div></section>
+ <section class="card rc" style="margin-top:16px"><h2>Day by day: finished in green, missed in pink</h2><div id="wBars" class="bars"></div></section>
  <div class="rgrid"><section class="card rc"><h2>Habits this week</h2><div id="wHabits"></div></section><section class="card rc"><h2>Highlights</h2><ul id="wHigh" class="hl"></ul></section></div>
  <section class="card rc"><h2>Nagu's verdict</h2><p id="wTalk"></p><div class="row"><button id="wCopy">Copy report</button></div></section>
 </main>
