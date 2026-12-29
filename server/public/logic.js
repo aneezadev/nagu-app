@@ -170,11 +170,23 @@ export function nextReminder(it, after, S) {
   const a = it.anchor || it.startAt, t = skipQuiet(gridAfter(a, after, g), a, g, S);
   return t <= stopAt(it) ? t : 0;
 }
+/** How many reminders rang from `a` to `until` every `g` ms, leaving out the ones skipped while you slept. */
+function countRings(a, until, g, S) {
+  if (until < a) return 0;
+  let n = Math.floor((until - a) / g) + 1;
+  if (!S.quiet) return n;
+  let d = addDays(dayStart(a, S.tz) + 12 * HOUR, -1, S.tz);
+  for (let i = 0; i < 400 && d <= until + DAY; i++, d = addDays(d, 1, S.tz)) {
+    const ws = Math.max(sleepOn(d, S), a), we = Math.min(wakeOn(addDays(d, 1, S.tz), S), until + 1);
+    if (we > ws) n -= Math.max(0, Math.ceil((we - a) / g) - Math.ceil((ws - a) / g));
+  }
+  return Math.max(0, n);
+}
 export function nagCount(it, now, S) {
   const g = gapMs(it);
-  if (it.kind === 'habit') { const h = habitDay(it, now, S); return now < h.anchor ? h.base : h.base + Math.floor((Math.min(now, h.end) - h.anchor) / g) + 1; }
+  if (it.kind === 'habit') { const h = habitDay(it, now, S); return now < h.anchor ? h.base : h.base + countRings(h.anchor, Math.min(now, h.end), g, S); }
   const a = it.anchor || it.startAt;
-  return now < a ? (it.nagBase || 0) : (it.nagBase || 0) + Math.floor((now - a) / g) + 1;
+  return now < a ? (it.nagBase || 0) : (it.nagBase || 0) + countRings(a, now, g, S);
 }
 export function live(it, now, S) {
   if (!it || it.deleted) return false;
@@ -252,6 +264,31 @@ export function line(it, now, S) {
   if (it.kind === 'habit' && lv <= 1 && st) pool = pool.concat(LINES.habit);
   const v = { t: it.title, N: S.name || 'friend', c: n, who: it.who || '', late: it.dueAt ? dur(now - it.dueAt) : '', streak: st };
   return pool[(n + String(it.title).length) % pool.length].replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
+}
+
+/** The small line under a reminder: count, time left or late, streak, who asked. */
+export function meta(it, now, S) {
+  let s = 'Reminder #' + nagCount(it, now, S);
+  if (late(it, now)) s += ' · ' + dur(now - it.dueAt) + ' late';
+  else if (it.kind !== 'habit' && it.dueAt) s += ' · ' + dur(it.dueAt - now) + ' left';
+  if (it.kind === 'habit') { const st = streak(it, now, S); s += ' · ' + (st ? st + '-day streak at stake' : 'daily habit'); }
+  if (it.who) s += ' · ' + it.who + ' asked';
+  return s;
+}
+/** Every reminder due in the next `hours`, per item, for devices that set their own alarms (the Android app).
+ *  Each ring is [time, level, what Nagu says, meta line]. */
+export function plan(items, now, S, hours = 36, max = 40) {
+  const until = now + hours * HOUR, out = [];
+  for (const it of items) {
+    if (!it || it.deleted || (it.kind !== 'habit' && it.status !== 'active')) continue;
+    const rings = [];
+    let t = now;
+    for (let k = 0; k < max; k++) { const r = nextReminder(it, t, S); if (!r || r > until) break; rings.push([r, level(it, r, S), line(it, r, S), meta(it, r, S)]); t = r; }
+    const on = live(it, now, S);
+    if (!rings.length && !on) continue;
+    out.push({ id: it.id, title: it.title, kind: it.kind || 'task', who: it.who || '', every: Math.max(1, Math.round(it.every || 7)), startAt: it.startAt || 0, dueAt: it.dueAt || 0, live: on, level: level(it, now, S), line: line(it, now, S), meta: meta(it, now, S), rings });
+  }
+  return out;
 }
 
 // ---------- reading what you type (the Nagu phrase guide) ----------

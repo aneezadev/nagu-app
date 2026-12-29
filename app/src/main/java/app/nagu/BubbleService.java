@@ -36,7 +36,7 @@ public class BubbleService extends Service {
 
     static void stop(Context c) { c.stopService(new Intent(c, BubbleService.class)); }
 
-    static void refresh() { if (instance != null) instance.update(); }
+    static void refresh() { new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { if (instance != null) instance.update(); }); }
 
     @Override
     public IBinder onBind(Intent intent) { return null; }
@@ -128,9 +128,9 @@ public class BubbleService extends Service {
     void update() {
         if (view == null) return;
         long now = System.currentTimeMillis();
-        List<Item> live = Nagger.liveItems(this, now);
+        List<Plan.P> live = Plan.liveNow(this, now);
         int top = 0;
-        for (Item it : live) top = Math.max(top, Nagger.level(this, it, now));
+        for (Plan.P it : live) top = Math.max(top, Plan.levelNow(it, now));
         face.setImageResource(live.isEmpty() ? R.drawable.nagu_calm : Ui.faceFor(top));
         badge.setText(String.valueOf(live.size()));
         badge.setVisibility(live.isEmpty() ? TextView.GONE : TextView.VISIBLE);

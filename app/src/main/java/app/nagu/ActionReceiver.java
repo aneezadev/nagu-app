@@ -12,12 +12,11 @@ public class ActionReceiver extends BroadcastReceiver {
         String id = intent.getStringExtra("id");
         String a = intent.getAction();
         if ("app.nagu.DONE".equals(a) && id != null) {
-            Nagger.done(c, id);
+            Plan.act(c, id, "done");
             Toast.makeText(c, "Done! Finally, my bells can rest.", Toast.LENGTH_SHORT).show();
         } else if ("app.nagu.LATER".equals(a) && id != null) {
-            Item it = Store.get(c, id);
-            Nagger.notYet(c, id);
-            if (it != null) Toast.makeText(c, "OK. Exactly " + it.every + " min from now, I'm back.", Toast.LENGTH_SHORT).show();
+            Plan.act(c, id, "later");
+            Toast.makeText(c, "OK. Exactly " + intent.getIntExtra("every", 7) + " min from now, I'm back.", Toast.LENGTH_SHORT).show();
         } else if ("app.nagu.HIDE_BUBBLE".equals(a)) {
             Store.setBubble(c, false);
             BubbleService.stop(c);

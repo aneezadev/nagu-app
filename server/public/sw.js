@@ -1,5 +1,14 @@
 // Nagu service worker: shows reminders pushed by the server, even when the app is closed.
-self.addEventListener('install', () => self.skipWaiting());
+// Keep a copy of the app itself, so it still opens without internet (the newest copy wins when online).
+const CACHE = 'nagu-shell-v1';
+const SHELL = ['/', '/style.css', '/app.js', '/logic.js', '/face.js', '/manifest.webmanifest', '/icon-192.png', '/apple-touch-icon.png'];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => { })); });
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url);
+  if (r.method !== 'GET' || u.origin !== self.location.origin || u.pathname.startsWith('/api/')) return;
+  e.respondWith(fetch(r).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy)); } return res; })
+    .catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || caches.match('/'))));
+});
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 const token = () => new Promise(res => {

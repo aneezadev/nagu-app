@@ -60,12 +60,15 @@ public class NagActivity extends Activity {
 
     private void show(Intent intent) {
         id = intent.getStringExtra("id");
-        Item it = id == null ? null : Store.get(this, id);
-        long now = System.currentTimeMillis();
-        if (it == null || !Nagger.live(it, now)) { finish(); return; }
-        Nagger.silence(this, it);
-        int lv = Nagger.level(this, it, now);
-        String line = Nagger.line(this, it, now);
+        // The task may have been finished here or on another device since the alarm was set.
+        if (id == null || Plan.get(this, id) == null) { finish(); return; }
+        Nagger.silence(this, id);
+        final String titleText = intent.getStringExtra("title") != null ? intent.getStringExtra("title") : "";
+        final String line = intent.getStringExtra("say") != null ? intent.getStringExtra("say") : "Time for: " + titleText;
+        final String metaText = intent.getStringExtra("meta") != null ? intent.getStringExtra("meta") : "";
+        final String who = intent.getStringExtra("who") != null ? intent.getStringExtra("who") : "";
+        final int lv = intent.getIntExtra("level", 0);
+        final int every = intent.getIntExtra("every", 7);
 
         Ui.init(this);
         ScrollView scroll = new ScrollView(this);
@@ -94,7 +97,7 @@ public class NagActivity extends Activity {
         fl.topMargin = Ui.dp(this, 12);
         card.addView(face, fl);
 
-        TextView title = Ui.hand(this, it.title, 40, Ui.INK);
+        TextView title = Ui.hand(this, titleText, 40, Ui.INK);
         title.setGravity(Gravity.CENTER);
         title.setLineSpacing(0, 0.9f);
         card.addView(title, Ui.full(this, 10));
@@ -105,7 +108,7 @@ public class NagActivity extends Activity {
         say.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 19), Ui.dp(this, 16));
         card.addView(say, Ui.full(this, 12));
 
-        TextView meta = Ui.text(this, Nagger.meta(this, it, now), 14, false, Ui.MUTE);
+        TextView meta = Ui.text(this, metaText, 14, false, Ui.MUTE);
         meta.setGravity(Gravity.CENTER);
         card.addView(meta, Ui.full(this, 10));
 
@@ -114,7 +117,7 @@ public class NagActivity extends Activity {
         Ui.useHand(done, 28);
         done.setMinHeight(Ui.dp(this, 64));
         done.setMinimumHeight(Ui.dp(this, 64));
-        Button later = Ui.button(this, "Not yet. Remind me in " + it.every + " min", Ui.CARD, Ui.INK);
+        Button later = Ui.button(this, "Not yet. Remind me in " + every + " min", Ui.CARD, Ui.INK);
         buttons.addView(done, Ui.full(this, 0));
         buttons.addView(later, Ui.full(this, 10));
         card.addView(buttons, Ui.full(this, 16));
@@ -134,17 +137,17 @@ public class NagActivity extends Activity {
         no.setOnClickListener(v -> { confirm.setVisibility(LinearLayout.GONE); buttons.setVisibility(LinearLayout.VISIBLE); });
         yes.setOnClickListener(v -> {
             stopAll();
-            Nagger.done(this, id);
+            Plan.act(this, id, "done");
             face.setImageResource(R.drawable.nagu_proud);
-            say.setText(it.who.isEmpty() ? "Look at you! Done!" : it.who + " will be happy. Look at you!");
+            say.setText(who.isEmpty() ? "Look at you! Done!" : who + " will be happy. Look at you!");
             confirm.setVisibility(LinearLayout.GONE);
             speak("Look at you! Done!", false);
             h.postDelayed(this::finish, 1800);
         });
         later.setOnClickListener(v -> {
             stopAll();
-            Nagger.notYet(this, id);
-            Toast.makeText(this, "OK. Exactly " + it.every + " min from now, I'm back.", Toast.LENGTH_SHORT).show();
+            Plan.act(this, id, "later");
+            Toast.makeText(this, "OK. Exactly " + every + " min from now, I'm back.", Toast.LENGTH_SHORT).show();
             finish();
         });
 
@@ -155,13 +158,13 @@ public class NagActivity extends Activity {
     private void startAlarm(String line) {
         vib = getSystemService(Vibrator.class);
         try { if (vib != null) vib.vibrate(VibrationEffect.createWaveform(new long[]{0, 600, 400, 600, 1200}, 0)); } catch (Exception ignored) { }
-        if (Store.voice(this)) speak(line, true);
+        if (Plan.voice(this)) speak(line, true);
         else ringNow();
         h.postDelayed(this::stopAll, 60_000);
     }
 
     private void ringNow() {
-        if (!Store.sound(this) || ringing) return;
+        if (!Plan.sound(this) || ringing) return;
         Uri u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
         if (u == null) u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
         ring = RingtoneManager.getRingtone(this, u);

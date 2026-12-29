@@ -21,6 +21,9 @@ try {
 } catch (e) { /* fresh start */ }
 const persist = () => { try { localStorage.setItem('nagu.web', JSON.stringify({ token: st.token, user: st.user, rawS: st.rawS, last: st.last, outbox: [...st.outbox], sDirty: st.sDirty, items: [...st.items.values()] })); } catch (e) { } };
 const S = () => st.S;
+// Inside the Nagu Android app, the phone sets real alarms from the server's plan; the page tells it when things change.
+const NATIVE = window.NaguNative || null;
+const nativeCall = (fn, ...a) => { try { return NATIVE && NATIVE[fn] ? NATIVE[fn](...a) : undefined; } catch (e) { return undefined; } };
 const all = kind => [...st.items.values()].filter(i => !i.deleted && (!kind || i.kind === kind));
 const tz = () => S().tz;
 const fmtT = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: tz() });
@@ -49,9 +52,12 @@ async function sync() {
   if (syncing) { again = true; return; }
   syncing = true;
   try {
-    if (st.outbox.size) { const items = [...st.outbox].map(id => st.items.get(id)).filter(Boolean); const sent = new Set(st.outbox); await api('/items', { method: 'POST', body: { items } }); for (const id of sent) st.outbox.delete(id); }
-    if (st.sDirty) { await api('/settings', { method: 'PUT', body: st.rawS }); st.sDirty = false; }
+    let changed = false;
+    if (st.outbox.size) { const items = [...st.outbox].map(id => st.items.get(id)).filter(Boolean); const sent = new Set(st.outbox); await api('/items', { method: 'POST', body: { items } }); for (const id of sent) st.outbox.delete(id); changed = true; }
+    if (st.sDirty) { await api('/settings', { method: 'PUT', body: st.rawS }); st.sDirty = false; changed = true; }
     const d = await api('/sync?since=' + (st.last || 0));
+    if (d.items.length || (d.settings && (d.settings.upd || 0) > (st.rawS.upd || 0))) changed = true;
+    if (changed) nativeCall('changed');
     for (const it of d.items) { const cur = st.items.get(it.id); if (!cur || (it.upd || 0) >= (cur.upd || 0) || !st.outbox.has(it.id)) st.items.set(it.id, it); }
     if (d.settings && (d.settings.upd || 0) > (st.rawS.upd || 0)) { st.rawS = d.settings; st.S = L.settingsOf(st.rawS); }
     st.last = d.now; st.online = true;
@@ -79,8 +85,8 @@ function tick() {
   if (st.token) {
     const missed = L.sweep(all('task'), now); for (const t of missed) save({ ...t });
     const dueNow = it => { const t = L.nextReminder(it, N.lastCheck, s); return t && t <= now; };
-    if (N.id) { const d = st.items.get(N.id); if (!d || !L.live(d, now, s)) closeNag(); else if (dueNow(d)) alarm(d); }
-    else { const due = all().filter(it => L.live(it, now, s) && dueNow(it)).sort((a, b) => urg(a, b, now))[0]; if (due) alarm(due); }
+    if (N.id) { const d = st.items.get(N.id); if (!d || !L.live(d, now, s)) closeNag(); else if (dueNow(d) && !NATIVE) alarm(d); }
+    else if (!NATIVE) { const due = all().filter(it => L.live(it, now, s) && dueNow(it)).sort((a, b) => urg(a, b, now))[0]; if (due) alarm(due); }
   }
   N.lastCheck = now;
   render();
@@ -346,7 +352,15 @@ function renderSettings() {
     const ws = s.words && s.words.length ? s.words : L.DEFAULT_WORDS;
     setHTML($('#words'), ws.map(([w, sp], i) => `<div class="wrow"><input value="${esc(w)}" data-w="${i}" aria-label="Words"><input value="${esc(sp)}" data-sp="${i}" aria-label="Time"><button data-delw="${i}" aria-label="Remove">×</button></div>`).join(''));
   }
-  pushState();
+  pushState(); renderPhone();
+}
+function renderPhone() {
+  const card = $('#phoneCard'); if (!card) return; card.hidden = !NATIVE; if (!NATIVE) return;
+  let s = {}; try { s = JSON.parse(nativeCall('status') || '{}'); } catch (e) { s = {}; }
+  const rows = [['notif', 'Notifications'], ['exact', 'Alarms at the exact minute'], ['full', 'Full-screen alarms'], ['battery', 'Keep running in the background'], ['overlay', 'Show over other apps (for the bubble)']];
+  setHTML($('#phonePerms'), rows.map(([k, label]) => `<div class="prow"><span class="${s[k] ? 'ok' : 'no'}">${s[k] ? '✓' : '!'}</span><span>${label}</span>${s[k] ? '' : `<button type="button" data-fix="${k}">Allow</button>`}</div>`).join(''));
+  const b = $('#sBubble'); if (b && document.activeElement !== b) b.checked = !!s.bubble;
+  setTxt($('#appVer'), s.version ? 'Nagu for Android, version ' + s.version : '');
 }
 function render() {
   const now = Date.now();
@@ -372,8 +386,11 @@ function pushText() {
   if (pushOn) return ['Reminders are on for this device, even when Nagu is closed.', false];
   return ['Turn on reminders so I can nag you even when Nagu is closed.', true];
 }
-function pushNotice() { const [t, can] = pushText(); $('#pushNotice').hidden = pushOn; setTxt($('#pushText'), t); $('#pushBtn').hidden = !can; }
-function pushState() { const [t, can] = pushText(); setTxt($('#pushState'), t); $('#pushBtn2').hidden = !can; $('#testPush').hidden = !pushOn; }
+function pushNotice() { const [t, can] = pushText(); $('#pushNotice').hidden = pushOn || !!NATIVE; setTxt($('#pushText'), t); $('#pushBtn').hidden = !can; }
+function pushState() {
+  if (NATIVE) { setTxt($('#pushState'), 'On this phone, reminders ring as full-screen alarms from the Nagu app, even when it is closed.'); $('#pushBtn2').hidden = $('#testPush').hidden = true; return; }
+  const [t, can] = pushText(); setTxt($('#pushState'), t); $('#pushBtn2').hidden = !can; $('#testPush').hidden = !pushOn;
+}
 function enablePush() {
   if (typeof Notification === 'undefined') return;
   Notification.requestPermission().then(async p => {
@@ -400,16 +417,33 @@ async function doLogin(create) {
     const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dubai';
     const d = await api(create ? '/register' : '/login', { method: 'POST', body: { username, password, settings: { name: username, tz: tzName } } });
     st.token = d.token; st.user = d.user; st.items.clear(); st.last = 0; st.outbox.clear(); st.rawS = {}; st.S = L.settingsOf({}); st.sDirty = false;
-    idbSet('token', st.token); persist(); $('#lp').value = ''; showLogin(); unlock(); await sync(); pushCheck();
+    idbSet('token', st.token); persist(); nativeCall('setToken', st.token); $('#lp').value = ''; showLogin(); unlock(); await sync(); pushCheck(); offerOld();
     toast(create ? `Welcome, ${d.user.name}! Add your first task.` : `Welcome back, ${d.user.name}.`, 'proud');
   } catch (e) { setTxt($('#lerr'), e.message); }
   $('#lgo').disabled = $('#lnew').disabled = false;
 }
-function logoutLocal() { st.token = ''; st.user = null; st.items.clear(); st.outbox.clear(); st.last = 0; idbSet('token', ''); persist(); showLogin(); render(); }
+function logoutLocal() { st.token = ''; st.user = null; st.items.clear(); st.outbox.clear(); st.last = 0; idbSet('token', ''); persist(); nativeCall('setToken', ''); showLogin(); render(); }
+/** Tasks saved in the old, offline version of the Android app: offer once to move them into the account. */
+async function offerOld() {
+  if (!NATIVE || !st.token) return;
+  let old = []; try { old = JSON.parse(nativeCall('oldTasks') || '[]'); } catch (e) { old = []; }
+  const now = Date.now(), keep = old.filter(o => o && o.title && (o.kind === 'habit' || (o.status === 'active' && (!o.dueAt || o.dueAt > now - L.DAY))));
+  if (!keep.length) { if (old.length) nativeCall('oldTasksDone'); return; }
+  const yes = await ask(`You had ${keep.length} reminder${keep.length > 1 ? 's' : ''} in the old phone app. Move ${keep.length > 1 ? 'them' : 'it'} into your account?`, 'Move them');
+  if (yes) for (const o of keep) {
+    const every = Math.max(1, Math.min(240, Math.round(o.every || 7))), base = { id: newId(), title: String(o.title).slice(0, 80), cat: CATS.includes(o.cat) ? o.cat : 'other', who: o.who || '', every, createdAt: o.createdAt || now };
+    if (o.kind === 'habit') { const days = L.ALLD.filter(d => ((o.daysMask ?? 127) >> d) & 1); save({ ...base, kind: 'habit', time: /^\d\d:\d\d$/.test(o.time || '') ? o.time : S().habitTime, until: '', days: days.length ? days : L.ALLD.slice(), log: {}, paused: !!o.paused }); }
+    else save({ ...base, kind: 'task', status: 'active', startAt: o.startAt || now, dueAt: o.dueAt || 0, anchor: o.nextAt > now ? o.nextAt : now + every * MIN, nagBase: 0 });
+  }
+  nativeCall('oldTasksDone');
+  if (yes) toast(`Moved ${keep.length} reminder${keep.length > 1 ? 's' : ''}. They're on all your devices now.`, 'proud');
+}
 
 // ---------- voice typing ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, recBase = '';
+const HAS_MIC = !!SR || !!(NATIVE && NATIVE.voice);
 function startDict() {
+  if (NATIVE && NATIVE.voice) { recBase = $('#q').value.trim(); nativeCall('voice'); return; }
   if (!SR) return;
   if (rec) { try { rec.stop(); } catch (e) { } return; }
   rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = true; recBase = $('#q').value.trim(); viaVoice = true;
@@ -472,7 +506,15 @@ addEventListener('online', sync);
 // ---------- start ----------
 $('#brandFace').innerHTML = face('calm', 'still'); $('#nFace2').innerHTML = face('nudge', 'still');
 $$('.lvface').forEach(el => { el.innerHTML = face(el.dataset.m, 'still'); });
-$$('.needs-mic').forEach(el => { el.hidden = !SR; }); $$('.no-mic').forEach(el => { el.hidden = !!SR; });
+$$('.needs-mic').forEach(el => { el.hidden = !HAS_MIC; }); $$('.no-mic').forEach(el => { el.hidden = HAS_MIC; });
+// Called by the Android app: spoken text, the widget's add button, the back button, and the phone settings card.
+window.naguVoice = text => { if ($('#sheet').hidden) openSheet(); viaVoice = true; $('#q').value = (recBase ? recBase + ' ' : '') + String(text || ''); onQ(); };
+window.naguAdd = text => { if ($('#login').hidden) openSheet({ text: String(text || '') }); };
+window.naguBack = () => { if (!$('#nag').hidden) return true; if (!$('#ask').hidden) { $('#askNo').click(); return true; } if (!$('#sheet').hidden) { closeSheet(); return true; } if (view !== 'now') { location.hash = '#now'; return true; } return false; };
+window.naguPhone = () => renderPhone();
+document.addEventListener('click', e => { const f = e.target.closest('[data-fix]'); if (f) nativeCall('fix', f.dataset.fix); });
+$('#sBubble').onchange = e => { nativeCall('setBubble', e.target.checked); setTimeout(renderPhone, 600); };
+if (NATIVE && st.token) { nativeCall('setToken', st.token); setTimeout(offerOld, 1500); }
 showLogin(); route();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(r => { reg = r; pushCheck(); }).catch(() => { });

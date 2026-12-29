@@ -341,3 +341,10 @@ details summary{font:700 27px var(--hand);color:var(--ink)}
 }
 @media(min-width:761px){.lists.wrap{padding-right:100px}}
 @media(max-width:600px){.item{grid-template-columns:44px minmax(0,1fr)}.iface{width:44px}.hcard{grid-template-columns:52px minmax(0,1fr) auto}.hface{width:52px}}
+
+/* phone settings card (inside the Android app) */
+.prow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1.5px dashed var(--rule)}
+.prow>span:nth-child(2){flex:1;font-weight:600}
+.prow .ok,.prow .no{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;border:1.5px solid var(--line);color:#2B2833}
+.prow .ok{background:var(--tapeC)}.prow .no{background:var(--tapeB)}
+.prow button{min-height:40px;padding:4px 14px}

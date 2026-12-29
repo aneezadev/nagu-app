@@ -107,6 +107,11 @@ export class Nagu extends DurableObject {
         const rows = this.sql.exec('SELECT json FROM items WHERE user = ? AND srv > ?', user, since).toArray().map(r => JSON.parse(r.json));
         return json({ items: rows, settings: this.settings(user), now });
       }
+      if (p === '/api/plan') {
+        this.sweepUser(user, now);
+        const S = L.settingsOf(this.settings(user));
+        return json({ now, sound: S.sound !== false, voice: S.voice !== false, name: S.name || '', items: L.plan(this.items(user), now, S) });
+      }
       if (p === '/api/items' && req.method === 'POST') {
         const incoming = Array.isArray(body.items) ? body.items.slice(0, 500) : [];
         const saved = [];

@@ -4,11 +4,22 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** An alarm went off: time to nag. */
+/** An alarm went off: check the server quickly (it may be done on another device), then nag. */
 public class AlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
-        String id = intent.getStringExtra("id");
-        if (id != null) Nagger.fire(c, id);
+        final String id = intent.getStringExtra("id");
+        final long at = intent.getLongExtra("at", System.currentTimeMillis());
+        if (id == null) return;
+        final PendingResult r = goAsync();
+        final Context app = c.getApplicationContext();
+        new Thread(() -> {
+            try {
+                Plan.refresh(app, 4_000);
+                Plan.fire(app, id, at);
+            } finally {
+                r.finish();
+            }
+        }, "nagu-alarm").start();
     }
 }
