@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nagu reminders</title>
+<meta name="description" content="A stubborn reminder app that nags until you're done.">
+<meta name="theme-color" content="#FFD23F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nagu">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}.fab{bottom:max(20px,env(safe-area-inset-bottom))}</style>
+</head>
+<body>
+<div id="login" class="overlay" hidden>
+ <form id="loginForm" class="card loginc" autocomplete="on" novalidate>
+  <div id="loginFace" class="lf"></div>
+  <h1 style="font-size:32px;text-align:center">Nagu</h1>
+  <p style="text-align:center;font-weight:700">Log in to see your reminders on every device.</p>
+  <label class="lab" for="lu">Username</label><input id="lu" name="username" autocomplete="username" autocapitalize="off" maxlength="40" required>
+  <label class="lab" for="lp">Password</label><input id="lp" name="password" type="password" autocomplete="current-password" minlength="6" required>
+  <p id="lerr" class="err" role="alert"></p>
+  <div class="row"><button type="submit" class="go big" id="lgo">Log in</button><button type="button" id="lnew" class="hot">Create account</button></div>
+  <p class="tip">New here? Type a username (your name is fine) and a password of 6 or more characters, then tap Create account. Use the same username and password on your other phone and laptop.</p>
+ </form>
+</div>
+
+<header>
+ <div class="wrap top">
+  <div class="brand"><span id="brandFace"></span><div><b>Nagu</b><small>your stubborn reminder buddy</small></div></div>
+  <button id="soundPill" hidden>Tap to turn my sound on</button>
+  <span id="syncPill" class="pill">Connecting…</span>
+ </div>
+ <nav class="tabs wrap" aria-label="Sections"><a href="#now" data-v="now">Now</a><a href="#daily" data-v="daily">Habits</a><a href="#report" data-v="report">Weekly report</a><a href="#settings" data-v="settings">Settings</a></nav>
+</header>
+
+<main id="v-now" class="view">
+ <section class="hero"><div class="wrap hgrid">
+  <div class="stage"><div id="heroFace"></div><p id="heroSay" class="card say">Hi! I'm Nagu.</p></div>
+  <div class="side"><div class="card adder">
+   <h1>What do you need to do?</h1>
+   <div class="row"><button id="openAdd" class="fake" style="flex:1"><span class="plus">+</span>e.g. Mom said clean my room within 30 minutes</button><button id="sayIt" class="hot needs-mic" hidden style="min-height:66px">Say it</button></div>
+   <div class="chips">
+    <button class="chip" data-act="ex" data-text="Mom said clean my room within 30 minutes">Clean room in 30 min</button>
+    <button class="chip" data-act="ex" data-text="Practice maths on Mon, Wed, Fri between 7pm and 9pm">Maths Mon/Wed/Fri 7–9pm</button>
+    <button class="chip" data-act="ex" data-text="Remind me about coding after maths is done">Coding after maths</button>
+    <button class="chip" data-act="ex" data-text="Call abbu after Maghrib">Call after Maghrib</button>
+   </div>
+   <div class="stats"><div class="stat"><b id="stDone">0</b><span>Done today</span></div><div class="stat"><b id="stLeft">0</b><span>Still to do</span></div><div class="stat"><b id="stWeek">—</b><span>Week score</span></div></div>
+  </div></div>
+ </div></section>
+ <div id="pushNotice" class="wrap" hidden><div class="card notice"><div id="nFace2" style="width:56px"></div><p id="pushText"></p><button id="pushBtn" class="go">Turn on reminders</button></div></div>
+ <section class="lists wrap">
+  <h2>Nagging you now</h2><div id="listNow" class="lists"></div>
+  <h2 id="waitHead">Waiting for another task</h2><div id="listWait" class="lists"></div>
+  <h2>Coming up</h2><div id="listSoon" class="lists"></div>
+  <details><summary>Done today (<span id="doneCount">0</span>)</summary><div id="listDone" class="lists"></div></details>
+ </section>
+</main>
+
+<main id="v-daily" class="view wrap" hidden>
+ <div class="vhead"><div><h1>Habits</h1><p>Things that repeat on the days you choose, inside the hours you choose, until you tick them off.</p></div><button class="go" data-act="add" data-kind="daily">Add a habit</button></div>
+ <div id="habitList" class="habits"></div>
+</main>
+
+<main id="v-report" class="view wrap" hidden>
+ <div class="rhead"><button id="wPrev" aria-label="Previous week">‹</button><div><h1 id="wTitle">This week</h1><p id="wRange" class="rng"></p></div><button id="wNext" aria-label="Next week">›</button></div>
+ <section class="card rtop"><div class="gradebox"><div id="wFace" class="gf"></div><div><div id="wGrade" class="grade">?</div><p id="wVerdict"></p></div></div><div id="wFigs" class="figs"></div></section>
+ <section class="card rc" style="margin-top:16px"><h2>Day by day: finished in teal, missed in red</h2><div id="wBars" class="bars"></div></section>
+ <div class="rgrid"><section class="card rc"><h2>Habits this week</h2><div id="wHabits"></div></section><section class="card rc"><h2>Highlights</h2><ul id="wHigh" class="hl"></ul></section></div>
+ <section class="card rc"><h2>Nagu's verdict</h2><p id="wTalk"></p><div class="row"><button id="wCopy">Copy report</button></div></section>
+</main>
+
+<main id="v-settings" class="view wrap" hidden>
+ <div class="vhead"><div><h1>Settings</h1><p>Saved in your account, so they follow you to every device.</p></div></div>
+ <div class="sgrid">
+  <section class="card sc">
+   <h2>Account</h2><p id="acct" style="font-weight:800"></p>
+   <label class="lab" for="sName">What Nagu calls you</label><input id="sName" maxlength="30">
+   <button id="logout">Log out on this device</button>
+  </section>
+  <section class="card sc">
+   <h2>Reminders on this device</h2><p id="pushState" class="tip"></p>
+   <div class="row"><button id="pushBtn2" class="go">Turn on reminders</button><button id="testPush">Send a test reminder</button></div>
+   <h2 style="margin-top:6px">How annoying?</h2>
+   <div class="lvls">
+    <label class="lvl"><input type="radio" name="lvl" value="gentle"><span><i class="lvface" data-m="calm"></i>Gentle<small>every 15 min, polite</small></span></label>
+    <label class="lvl"><input type="radio" name="lvl" value="stubborn"><span><i class="lvface" data-m="angry"></i>Stubborn<small>every 7 min, gets louder</small></span></label>
+    <label class="lvl"><input type="radio" name="lvl" value="unbearable"><span><i class="lvface" data-m="furious"></i>Unbearable<small>every 4 min, loud fast</small></span></label>
+   </div>
+   <label class="tog">Alarm sounds in the app<input type="checkbox" id="sSound"></label>
+   <label class="tog">Read reminders out loud<input type="checkbox" id="sVoice"></label>
+  </section>
+  <section class="card sc">
+   <h2>Your sleep</h2>
+   <p class="tip">"Morning", "after waking up" and "tomorrow" follow your wake-up time. Nagu stays quiet while you sleep.</p>
+   <label class="tog">Stay quiet while I sleep<input type="checkbox" id="sQuiet"></label>
+   <label class="tog">Ask me before setting morning or tomorrow<input type="checkbox" id="sAsk"></label>
+   <div class="row"><label class="lab">Usually sleep at <input type="time" id="sSleep"></label><label class="lab">Usually wake at <input type="time" id="sWake"></label></div>
+   <p id="tonight" class="tip"></p>
+   <button id="setTonight">Set tonight's sleep</button>
+  </section>
+  <section class="card sc">
+   <h2>Prayer times</h2>
+   <label class="lab" for="sCity">City</label>
+   <select id="sCity"><option value="Sharjah|25.3463|55.4209|Asia/Dubai">Sharjah</option><option value="Dubai|25.2048|55.2708|Asia/Dubai">Dubai</option><option value="Ajman|25.4052|55.5136|Asia/Dubai">Ajman</option><option value="Abu Dhabi|24.4539|54.3773|Asia/Dubai">Abu Dhabi</option><option value="Al Ain|24.2075|55.7447|Asia/Dubai">Al Ain</option><option value="Ras Al Khaimah|25.8007|55.9762|Asia/Dubai">Ras Al Khaimah</option><option value="Karachi|24.8607|67.0011|Asia/Karachi">Karachi</option><option value="Lahore|31.5204|74.3587|Asia/Karachi">Lahore</option><option value="Islamabad|33.6844|73.0479|Asia/Karachi">Islamabad</option></select>
+   <p id="todayPrayers" class="tip"></p>
+   <div class="adjs" id="adjs"></div>
+   <label class="lab">Minutes after the azan for "after Maghrib" and the others <input type="number" id="sGap" min="0" max="60"></label>
+   <label class="tog">Hanafi Asr (later Asr time)<input type="checkbox" id="sHanafi"></label>
+  </section>
+  <section class="card sc">
+   <h2>Words Nagu knows</h2>
+   <p class="tip">"after lunch" uses the time you set here. A time can be 14:00, wake (your wake-up), sleep, or a prayer like prayer:maghrib+10.</p>
+   <div id="words" class="words"></div>
+   <div class="row"><button id="addWord">Add a word</button><button id="resetWords">Reset to the standard list</button></div>
+  </section>
+ </div>
+</main>
+
+<div id="sheet" class="overlay" data-kind="today" hidden>
+ <form id="addForm" class="card sheet" autocomplete="off" novalidate>
+  <div class="shead"><h2 id="sheetTitle">Tell Nagu what to do</h2><button type="button" id="shClose" class="x" aria-label="Close">×</button></div>
+  <label class="lab" for="q">Type it the way you'd say it</label>
+  <div class="qrow"><textarea id="q" rows="2" placeholder="e.g. Mom told me to clean my room within 30 minutes"></textarea><button type="button" id="mic" class="mic needs-mic" hidden aria-label="Speak your task"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button></div>
+  <p class="tip no-mic">On your phone? Tap the microphone on your keyboard to speak instead of typing.</p>
+  <div id="nightBox" class="night" hidden>
+   <b>When will you sleep tonight, and when will you wake up?</b>
+   <div class="row"><label class="lab">Sleep at <input type="time" id="nSleep"></label><label class="lab">Wake at <input type="time" id="nWake"></label><button type="button" id="nSave" class="go">Use these</button></div>
+  </div>
+  <div id="afterBox" class="night wait" hidden></div>
+  <div class="seg" role="radiogroup" aria-label="Kind of task"><label><input type="radio" name="kind" value="today" checked><span>One time</span></label><label><input type="radio" name="kind" value="daily"><span>Repeats (habit)</span></label></div>
+  <div class="grid2">
+   <label class="only-today">Start reminding<select id="startSel"><option value="now">Right now</option><option value="at">At a time</option></select></label>
+   <label id="startWrap"><span id="startLab">At</span><input type="time" id="startTime"></label>
+   <label id="dueWrap"><span id="dueLab">Deadline (optional)</span><input type="time" id="dueTime"></label>
+   <label>Nag me every (minutes)<input type="number" id="every" min="1" max="240" step="1" inputmode="numeric"></label>
+   <label>Type<select id="cat"><option value="chore">Chore</option><option value="study">Study</option><option value="email">Message / email</option><option value="research">Research</option><option value="work">Work</option><option value="other">Other</option></select></label>
+  </div>
+  <div id="days" class="days only-daily" aria-label="Days"><label><input type="checkbox" value="1" checked><span>Mon</span></label><label><input type="checkbox" value="2" checked><span>Tue</span></label><label><input type="checkbox" value="3" checked><span>Wed</span></label><label><input type="checkbox" value="4" checked><span>Thu</span></label><label><input type="checkbox" value="5" checked><span>Fri</span></label><label><input type="checkbox" value="6" checked><span>Sat</span></label><label><input type="checkbox" value="0" checked><span>Sun</span></label></div>
+  <p id="preview" class="preview" aria-live="polite"></p>
+  <div class="row"><button type="submit" id="shSubmit" class="go big">Add it. Nag me!</button><button type="button" id="shCancel">Cancel</button></div>
+  <div id="editActs" class="row" hidden><button type="button" id="eGive">Give up on it</button><button type="button" id="ePause">Pause habit</button><button type="button" id="eDel" class="hot">Delete</button></div>
+ </form>
+</div>
+
+<div id="nag" class="overlay" hidden role="alertdialog" aria-modal="true" aria-labelledby="nTitle">
+ <div class="nagcard">
+  <div id="nFace" class="nface"></div><p id="nLine"></p><h2 id="nTitle"></h2><p id="nMeta"></p>
+  <p id="nNope" hidden>Nope. You have to pick a button.</p>
+  <div id="nBtns" class="nbtns"><button id="nDone" class="go">I did it!</button><button id="nOnIt">Not yet. Remind me again</button></div>
+  <div id="nConfirm" class="nbtns" hidden><p class="fd" style="font-size:22px">Really done? Nagu trusts you… mostly.</p><button id="nYes" class="go">Yes, it's really done</button><button id="nNo">Okay, not yet</button></div>
+ </div>
+</div>
+<div id="party" class="overlay" hidden><div id="confetti"></div><div class="pcard"><div id="pFace" class="pface"></div><h2 id="pLine"></h2><p id="pPts"></p></div></div>
+<div id="toast" class="card" hidden role="status"><div id="tFace"></div><p id="tMsg"></p><button id="tAct" hidden></button></div>
+<div id="ask" class="overlay" hidden><div class="card pop"><p id="askMsg" class="fd" style="font-size:22px"></p><div class="row"><button id="askYes" class="hot">Yes</button><button id="askNo">Cancel</button></div></div></div>
+<div class="fab"><button id="fabMic" class="needs-mic" hidden aria-label="Add a task by voice"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button><button id="fab" aria-label="Add a task">+</button></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

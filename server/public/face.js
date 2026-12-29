@@ -1,0 +1,16 @@
+// Nagu, the stubborn alarm clock mascot, drawn as SVG.
+const L = '#1A1423';
+export const MC={calm:'#3D7BFF',nudge:'#FF8A1F',angry:'#FF4B3E',furious:'#D7263D',proud:'#00B8A9',sleepy:'#A99BD6'};
+export function face(m='calm',cls=''){
+  if(!MC[m])m='calm';
+  const c=MC[m],sw=`stroke="${L}" stroke-linecap="round" fill="none"`;
+  const brows={calm:'M68 78 Q80 72 92 78 M108 78 Q120 72 132 78',nudge:'M68 80 L92 80 M108 74 Q120 66 132 76',angry:'M66 72 L92 84 M108 84 L134 72',furious:'M64 68 L94 86 M106 86 L136 68',proud:'M68 76 Q80 66 92 76 M108 76 Q120 66 132 76',sleepy:''}[m];
+  let eyes;
+  if(m==='sleepy')eyes=`<path d="M70 100 Q80 108 90 100 M110 100 Q120 108 130 100" ${sw} stroke-width="5"/>`;
+  else if(m==='proud')eyes=`<path d="M70 102 Q80 90 90 102 M110 102 Q120 90 130 102" ${sw} stroke-width="6"/>`;
+  else{const ry=m==='furious'?7:10;eyes=`<ellipse cx="80" cy="100" rx="8" ry="${ry}" fill="${L}"/><ellipse cx="120" cy="100" rx="8" ry="${ry}" fill="${L}"/><circle cx="83" cy="96" r="2.6" fill="#fff"/><circle cx="123" cy="96" r="2.6" fill="#fff"/>`}
+  const mouth={calm:`<path d="M84 130 Q100 144 116 130" ${sw} stroke-width="5"/>`,nudge:`<path d="M86 136 L114 131" ${sw} stroke-width="5"/>`,angry:`<path d="M84 140 Q100 126 116 140" ${sw} stroke-width="5"/>`,furious:`<ellipse cx="100" cy="136" rx="17" ry="13" fill="${L}"/><ellipse cx="100" cy="142" rx="9" ry="5" fill="#FF6B81"/>`,proud:`<path d="M80 126 Q100 156 120 126 Z" fill="${L}"/><path d="M89 140 Q100 150 111 140 Z" fill="#FF6B81"/>`,sleepy:`<circle cx="100" cy="136" r="6" ${sw} stroke-width="4"/>`}[m];
+  const cheeks=(m==='calm'||m==='proud')?`<circle cx="66" cy="118" r="7" fill="#FF9EB1"/><circle cx="134" cy="118" r="7" fill="#FF9EB1"/>`:'';
+  const extra={furious:`<g fill="#fff" stroke="${L}" stroke-width="4"><circle cx="16" cy="92" r="9"/><circle cx="10" cy="72" r="6"/><circle cx="184" cy="92" r="9"/><circle cx="190" cy="72" r="6"/></g>`,proud:`<g fill="#FFD23F" stroke="${L}" stroke-width="3" stroke-linejoin="round"><path d="M18 22 l5 11 11 5 -11 5 -5 11 -5 -11 -11 -5 11 -5z"/><path d="M180 96 l4 8 8 4 -8 4 -4 8 -4 -8 -8 -4 8 -4z"/></g>`,nudge:`<path d="M156 64 q9 13 0 20 q-9 -7 0 -20z" fill="#8FD6FF" stroke="${L}" stroke-width="3"/>`,sleepy:`<g font-family="Fredoka,sans-serif" font-weight="700" fill="${L}"><text x="152" y="36" font-size="24">z</text><text x="170" y="20" font-size="17">z</text></g>`}[m]||'';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="nagu m-${m} ${cls}" aria-hidden="true"><g class="bod"><path d="M68 166 L54 194 M132 166 L146 194" stroke="${L}" stroke-width="9" stroke-linecap="round"/><rect x="93" y="10" width="14" height="30" rx="5" fill="${L}"/><circle cx="54" cy="46" r="26" fill="${c}" stroke="${L}" stroke-width="6"/><circle cx="146" cy="46" r="26" fill="${c}" stroke="${L}" stroke-width="6"/><circle cx="100" cy="108" r="70" fill="${c}" stroke="${L}" stroke-width="6"/><circle cx="100" cy="110" r="55" fill="#FFFDF4" stroke="${L}" stroke-width="5"/><path d="M100 58v8M100 154v8M48 110h8M144 110h8" stroke="${L}" stroke-width="4" stroke-linecap="round"/>${cheeks}${eyes}${brows?`<path d="${brows}" ${sw} stroke-width="6"/>`:''}${mouth}</g>${extra}</svg>`;
+}
