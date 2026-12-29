@@ -32,7 +32,9 @@ jobs:
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Name the install file
-        run: cp app/build/outputs/apk/release/app-release.apk nagu.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk nagu.apk
+          cp nagu.apk nagu-build-${{ github.run_number }}.apk
 
       - name: Put it on the Releases page
         uses: softprops/action-gh-release@v2
@@ -40,7 +42,9 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Nagu for Android (build ${{ github.run_number }})
           body: |
-            Open this page on your Android phone and tap **nagu.apk** to download and install Nagu.
+            Open this page on your Android phone and tap **nagu-build-${{ github.run_number }}.apk** to download and install Nagu (version 1.0.${{ github.run_number }}).
             Always-current link: https://github.com/${{ github.repository }}/releases/latest/download/nagu.apk
-          files: nagu.apk
+          files: |
+            nagu.apk
+            nagu-build-${{ github.run_number }}.apk
           make_latest: true

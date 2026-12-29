@@ -501,6 +501,9 @@ public class MainActivity extends Activity {
         }
         c.addView(Ui.text(this, "Home screen widget: touch and hold your home screen, tap Widgets, find Nagu and drag it out. "
                 + "Quick Settings: swipe down from the top in any app and tap \u201cAdd task\u201d (add it with the pencil button if it's not there).", 13, false, Ui.MUTE), Ui.full(this, 8));
+        String ver = "";
+        try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
+        c.addView(Ui.text(this, "Nagu version " + ver, 13, true, Ui.MUTE), Ui.full(this, 14));
         return c;
     }
 

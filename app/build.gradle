@@ -10,8 +10,10 @@ android {
         applicationId 'app.nagu'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        // Each GitHub build gets a higher number, so Android always treats a new download as an update.
+        def build = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionCode build
+        versionName "1.0.${build}"
     }
 
     signingConfigs {
