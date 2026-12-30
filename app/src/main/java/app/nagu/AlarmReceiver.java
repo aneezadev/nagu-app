@@ -16,7 +16,8 @@ public class AlarmReceiver extends BroadcastReceiver {
         new Thread(() -> {
             try {
                 Plan.refresh(app, 4_000);
-                Plan.fire(app, id, at);
+                if (Plan.MSG_ID.equals(id)) Plan.fireMsgs(app);
+                else Plan.fire(app, id, at);
             } finally {
                 r.finish();
             }

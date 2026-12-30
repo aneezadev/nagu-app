@@ -1,6 +1,7 @@
 // Nagu server: accounts, sync and reminder pushes. One Durable Object holds all data in SQLite.
 import { DurableObject } from 'cloudflare:workers';
 import * as L from '../public/logic.js';
+import * as C from '../public/chat.js';
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' },
@@ -28,7 +29,9 @@ export class Nagu extends DurableObject {
       CREATE TABLE IF NOT EXISTS items (user TEXT, id TEXT, json TEXT, upd INTEGER, srv INTEGER, PRIMARY KEY (user, id));
       CREATE TABLE IF NOT EXISTS settings (user TEXT PRIMARY KEY, json TEXT, upd INTEGER);
       CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY, user TEXT, json TEXT, created INTEGER);
-      CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);`);
+      CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
+      CREATE TABLE IF NOT EXISTS chat (user TEXT, id TEXT, t INTEGER, who TEXT, text TEXT, kind TEXT, cat TEXT, quick TEXT, srv INTEGER, PRIMARY KEY (user, id));
+      CREATE INDEX IF NOT EXISTS chat_srv ON chat (user, srv);`);
   }
 
   // ---------- small helpers ----------
@@ -47,6 +50,25 @@ export class Nagu extends DurableObject {
   settings(user) {
     const r = this.sql.exec('SELECT json, upd FROM settings WHERE user = ?', user).toArray()[0];
     return r ? { ...JSON.parse(r.json), upd: r.upd } : { upd: 0 };
+  }
+  /** What Nagu remembers about your day (good-morning reply, last check-in...). */
+  ustate(user, v) {
+    if (v === undefined) { try { return JSON.parse(this.kv('st:' + user) || '{}'); } catch (e) { return {}; } }
+    this.kv('st:' + user, JSON.stringify(v));
+  }
+  putSettings(user, raw, upd) {
+    const s = { ...raw }; delete s.upd;
+    this.sql.exec('INSERT INTO settings (user, json, upd) VALUES (?, ?, ?) ON CONFLICT(user) DO UPDATE SET json = excluded.json, upd = excluded.upd', user, JSON.stringify(s), upd);
+  }
+  srv() { return (this._srv = Math.max(Date.now(), (this._srv || 0) + 1)); }
+  addChat(user, m) {
+    const srv = this.srv();
+    this.sql.exec('INSERT OR IGNORE INTO chat (user, id, t, who, text, kind, cat, quick, srv) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', user, m.id, m.t, m.who, m.text, m.kind || null, m.cat || null, m.quick && m.quick.length ? JSON.stringify(m.quick) : null, srv);
+    return { ...m, srv };
+  }
+  chatRows(user, where, ...args) {
+    return this.sql.exec('SELECT id, t, who, text, kind, cat, quick, srv FROM chat WHERE user = ? AND ' + where, user, ...args).toArray()
+      .map(r => ({ ...r, quick: r.quick ? JSON.parse(r.quick) : [] }));
   }
   items(user) { return this.sql.exec('SELECT json FROM items WHERE user = ?', user).toArray().map(r => JSON.parse(r.json)); }
   putItem(user, it) { this.sql.exec('INSERT INTO items (user, id, json, upd, srv) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user, id) DO UPDATE SET json = excluded.json, upd = excluded.upd, srv = excluded.srv', user, it.id, JSON.stringify(it), it.upd || Date.now(), Date.now()); }
@@ -110,7 +132,39 @@ export class Nagu extends DurableObject {
       if (p === '/api/plan') {
         this.sweepUser(user, now);
         const S = L.settingsOf(this.settings(user));
-        return json({ now, sound: S.sound !== false, voice: S.voice !== false, name: S.name || '', items: L.plan(this.items(user), now, S) });
+        const items = this.items(user), st = this.ustate(user);
+        const msgs = C.botPlan(S, items, st, now - 3 * L.MIN, 24).map(m => ({ id: m.id, t: m.t, kind: m.kind, text: m.text, quick: m.quick || [] }));
+        const recent = this.chatRows(user, "who = 'nagu' AND kind != 'reply' AND t > ? ORDER BY t", now - 15 * L.MIN).map(m => ({ id: m.id, t: m.t, kind: m.kind, text: m.text, quick: m.quick || [] }));
+        return json({ now, sound: S.sound !== false, voice: S.voice !== false, kidVoice: S.kidVoice !== false, name: S.name || '', items: L.plan(items, now, S), msgs, recent });
+      }
+      if (p === '/api/chat' && req.method === 'GET') {
+        const since = +url.searchParams.get('since') || 0;
+        const rows = since ? this.chatRows(user, 'srv > ? ORDER BY srv LIMIT 1000', since) : this.chatRows(user, 't > ? ORDER BY srv LIMIT 1000', now - 30 * L.DAY);
+        return json({ messages: rows, cursor: rows.length ? rows[rows.length - 1].srv : since, now });
+      }
+      if (p === '/api/chat' && req.method === 'POST') {
+        const text = String(body.text || '').trim().slice(0, 500);
+        if (!text) return json({ error: 'Write something first.' }, 400);
+        const id = typeof body.id === 'string' && /^[\w-]{4,64}$/.test(body.id) ? body.id : 'm' + now.toString(36) + b64u(rand(4));
+        const dup = this.chatRows(user, '(id = ? OR id = ?)', id, 'r' + id);
+        if (dup.length) return json({ messages: dup, settings: null, items: [], now });
+        const raw = this.settings(user), S = L.settingsOf(raw), items = this.items(user);
+        const r = C.read(text, S, items, now), eff = C.effects(r, raw, now);
+        let S2 = S, changedSettings = null;
+        if (eff.changed) { this.putSettings(user, eff.raw, Math.max(now, (raw.upd || 0) + 1)); changedSettings = this.settings(user); S2 = L.settingsOf(changedSettings); }
+        const changed = [];
+        if (r.intent === 'done') for (const iid of r.ids) {
+          const it = items.find(i => i.id === iid);
+          if (!it) continue;
+          L.markDone(it, now, S2); this.putItem(user, it); changed.push(it);
+          for (const w of L.wakeWaiting(this.items(user), iid, now)) { this.putItem(user, w); changed.push(w); }
+        }
+        this.ustate(user, C.afterMe(this.ustate(user), r, now, S2));
+        const rp = C.reply(r, { S: S2, now, items: this.items(user), teachMs: eff.teachMs });
+        const me = this.addChat(user, { id, t: now, who: 'me', text, kind: r.intent, cat: r.cat || null, quick: [] });
+        const nm = this.addChat(user, { id: 'r' + id, t: now + 1, who: 'nagu', text: rp.text, kind: 'reply', cat: null, quick: rp.quick });
+        await this.reschedule();
+        return json({ messages: [me, nm], settings: changedSettings, items: changed, now });
       }
       if (p === '/api/items' && req.method === 'POST') {
         const incoming = Array.isArray(body.items) ? body.items.slice(0, 500) : [];
@@ -186,6 +240,12 @@ export class Nagu extends DurableObject {
       const S = L.settingsOf(this.settings(u));
       for (const it of this.items(u)) { const t = L.nextReminder(it, Math.max(last, now - 1000), S); if (t && t < next) next = t; }
     }
+    for (const u of this.sql.exec('SELECT id FROM users').toArray().map(r => r.id)) {  // Nagu's own messages, for everyone
+      const S = L.settingsOf(this.settings(u));
+      if (!S.morning && !S.checkins) continue;
+      const st = this.ustate(u), m = C.botPlan(S, this.items(u), st, Math.max(st.botUpTo || 0, now - 2 * L.MIN), 24)[0];
+      if (m) next = Math.min(next, Math.max(m.t, now + 500));
+    }
     const daily = now + 6 * L.HOUR;
     await this.ctx.storage.setAlarm(Math.min(next, daily));
   }
@@ -203,7 +263,23 @@ export class Nagu extends DurableObject {
         await this.pushUser(u, { title: it.title, body: L.line(it, now, S), id: it.id, tag: 'nag-' + it.id, n, level: lv, every: it.every || 7 });
       }
     }
+    for (const u of this.sql.exec('SELECT id FROM users').toArray().map(r => r.id)) await this.sendBots(u, now);
     await this.reschedule();
+  }
+  /** Send Nagu's own messages that are due: into the chat, and as a notification on devices with push. */
+  async sendBots(u, now) {
+    const S = L.settingsOf(this.settings(u));
+    if (!S.morning && !S.checkins) return;
+    let st = this.ustate(u), from = Math.max(st.botUpTo || 0, now - 30 * L.MIN);
+    for (let i = 0; i < 6; i++) {
+      const m = C.botPlan(S, this.items(u), st, from, Math.max(0.01, (now + 1000 - from) / L.HOUR))[0];
+      if (!m || m.t > now + 1000) break;
+      this.addChat(u, { id: m.id, t: m.t, who: 'nagu', text: m.text, kind: m.kind, cat: null, quick: m.quick });
+      await this.pushUser(u, { title: 'Nagu', body: m.text, tag: 'nagu-chat', chat: true, kind: m.kind });
+      st = C.afterBot(st, m);
+      from = m.t;
+    }
+    this.ustate(u, st);
   }
 
   // ---------- Web Push (VAPID + aes128gcm, RFC 8291) ----------

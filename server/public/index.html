@@ -37,8 +37,9 @@
   <div class="brand"><span id="brandFace"></span><div><b>Nagu</b><small>your stubborn reminder buddy</small></div></div>
   <button id="soundPill" hidden>Tap to turn my sound on</button>
   <span id="syncPill" class="pill">Connecting…</span>
+  <a href="#settings" data-v="settings" class="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a>
  </div>
- <nav class="tabs wrap" aria-label="Sections"><a href="#now" data-v="now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3 2 6M19 3l3 3"/></svg><span>Now</span></a><a href="#daily" data-v="daily"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Habits</span></a><a href="#report" data-v="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Report</span></a><a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Settings</span></a></nav>
+ <nav class="tabs wrap" aria-label="Sections"><a href="#now" data-v="now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3 2 6M19 3l3 3"/></svg><span>Now</span></a><a href="#chat" data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Chat</span><i id="chatBadge" class="badge" hidden>0</i></a><a href="#daily" data-v="daily"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Habits</span></a><a href="#report" data-v="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Report</span></a></nav>
 </header>
 
 <main id="v-now" class="view">
@@ -65,14 +66,31 @@
  </section>
 </main>
 
+<main id="v-chat" class="view wrap" hidden>
+ <div class="chead"><div id="chatFace" class="cface"></div><div><h1>Nagu</h1><p id="chatStatus" class="cstat">Watching you, as always.</p></div></div>
+ <div id="chatList" class="clist" aria-live="polite"></div>
+ <div id="chatQuick" class="cquick"></div>
+ <form id="chatForm" class="cform"><label class="sr" for="chatIn">Message Nagu</label><input id="chatIn" autocomplete="off" maxlength="500" placeholder="Tell Nagu what you're doing…"><button type="button" id="chatMic" class="needs-mic" hidden aria-label="Say it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="submit" class="go" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z"/></svg></button></form>
+</main>
+
 <main id="v-daily" class="view wrap" hidden>
  <div class="vhead"><div><h1>Habits</h1><p>Things that repeat on the days you choose, inside the hours you choose, until you tick them off.</p></div><button class="go" data-act="add" data-kind="daily">Add a habit</button></div>
+ <section class="card tt" id="ttCard">
+  <h2>Study timetable</h2>
+  <p class="tip">Tap a day to plan a subject on it. Two subjects on the same day is fine. Green means you studied, pink means you skipped.</p>
+  <div id="ttGrid" class="ttgrid"></div>
+  <div id="ttToday" class="tttoday"></div>
+  <form id="ttAdd" class="row ttadd"><label class="sr" for="ttName">Subject name</label><input id="ttName" maxlength="40" placeholder="Add a subject, e.g. Maths"><button type="submit" class="go">Add subject</button></form>
+  <p id="ttWhen" class="tip"></p>
+ </section>
+ <h2 class="hsec">Other habits</h2>
  <div id="habitList" class="habits"></div>
 </main>
 
 <main id="v-report" class="view wrap" hidden>
  <div class="rhead"><button id="wPrev" aria-label="Previous week">‹</button><div><h1 id="wTitle">This week</h1><p id="wRange" class="rng"></p></div><button id="wNext" aria-label="Next week">›</button></div>
  <section class="card rtop"><div class="gradebox"><div id="wFace" class="gf"></div><div><div id="wGrade" class="grade">?</div><p id="wVerdict"></p></div></div><div id="wFigs" class="figs"></div></section>
+ <section class="card rc" id="daysCard" style="margin-top:16px"><h2>Your days, hour by hour</h2><p class="tip">From Nagu's hourly check-ins. Each square is one hour, from your good morning until bedtime.</p><div id="dFigs" class="figs"></div><div id="dRows" class="drows"></div><div id="dLegend" class="dleg"></div><p id="dTalk" class="dtalk"></p></section>
  <section class="card rc" style="margin-top:16px"><h2>Day by day: finished in green, missed in pink</h2><div id="wBars" class="bars"></div></section>
  <div class="rgrid"><section class="card rc"><h2>Habits this week</h2><div id="wHabits"></div></section><section class="card rc"><h2>Highlights</h2><ul id="wHigh" class="hl"></ul></section></div>
  <section class="card rc"><h2>Nagu's verdict</h2><p id="wTalk"></p><div class="row"><button id="wCopy">Copy report</button></div></section>
@@ -97,6 +115,19 @@
    </div>
    <label class="tog">Alarm sounds in the app<input type="checkbox" id="sSound"></label>
    <label class="tog">Read reminders out loud<input type="checkbox" id="sVoice"></label>
+  </section>
+  <section class="card sc" id="chatCard">
+   <h2>Nagu's chat</h2>
+   <label class="lab" for="sMorning">Good morning message at</label><input type="time" id="sMorning">
+   <p class="tip">Nagu says good morning every 10 minutes (6 times) until you reply. Your reply sets today's wake-up time.</p>
+   <label class="tog">Ask what I'm doing during the day<input type="checkbox" id="sCheck"></label>
+   <label class="lab" for="sCheckGap">How often</label><select id="sCheckGap"><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="90">Every 1.5 hours</option><option value="120">Every 2 hours</option></select>
+   <label class="lab" for="sStudent">Who do you teach?</label><input id="sStudent" maxlength="30">
+   <p class="tip">Tell Nagu "going to teach…" and he stays completely quiet (no reminders, no check-ins) until you say you're home, for up to 6 hours.</p>
+   <label class="lab" for="sStudyTime">Study reminders, on your timetable days</label><div class="row"><input type="time" id="sStudyTime" aria-label="From"><span>to</span><input type="time" id="sStudyUntil" aria-label="Until"></div>
+   <h3 style="margin:16px 0 6px">Nagu's voice</h3>
+   <div class="seg" role="radiogroup" aria-label="Nagu's voice"><label><input type="radio" name="vk" value="kid"><span>Stubborn kid</span></label><label><input type="radio" name="vk" value="adult"><span>Grown-up</span></label></div>
+   <div class="row"><button type="button" id="voiceTest">Hear Nagu</button></div>
   </section>
   <section class="card sc" id="phoneCard" hidden>
    <h2>On this phone</h2>

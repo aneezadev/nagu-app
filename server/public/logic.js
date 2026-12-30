@@ -17,6 +17,9 @@ export const DEFAULTS = {
   adj: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 }, prayerGap: 10, habitTime: '19:00',
   level: 'stubborn', quiet: true, usualSleep: '03:00', usualWake: '12:00', nights: {}, askSleep: true,
   sound: true, voice: true, words: null,
+  // Nagu's chat: good-morning message, hourly check-ins, quiet while teaching, voice
+  morning: '11:40', gmRepeat: 10, checkins: true, checkGap: 60, student: 'Qudsia', kidVoice: true,
+  studyTime: '20:00', studyUntil: '23:30', dnd: null,
 };
 export const settingsOf = s => ({ ...DEFAULTS, ...(s || {}), adj: { ...DEFAULTS.adj, ...((s || {}).adj || {}) }, nights: { ...((s || {}).nights || {}) } });
 
@@ -129,7 +132,7 @@ export const gapMs = it => Math.max(1, Math.round(it.every || 7)) * MIN;
 export const stopAt = it => (it.dueAt || it.startAt + DAY) + DAY;
 export function habitDay(it, dayMs, S) {
   const k = dayKey(dayMs, S.tz), wd = weekday(dayMs, S.tz), lg = (it.log || {})[k] || {};
-  const on = (it.days && it.days.length ? it.days : ALLD).includes(wd) && k >= dayKey(it.createdAt || 0, S.tz)
+  const on = (Array.isArray(it.days) ? it.days : ALLD).includes(wd) && k >= dayKey(it.createdAt || 0, S.tz)
     && !(it.paused && k >= dayKey(it.pausedAt || 0, S.tz));
   const start = specTime(it.time || S.habitTime, dayMs, S);
   let end = it.until ? specTime(it.until, dayMs, S) : dayStart(dayMs, S.tz) + DAY - MIN;
@@ -144,8 +147,10 @@ function sleepWindow(t, S) {
   }
   return null;
 }
-export function inQuiet(t, S) { return !!S.quiet && !!sleepWindow(t, S); }
-function quietEnd(t, S) { const w = sleepWindow(t, S); return w ? w[1] : t + MIN; }
+/** "Don't disturb" time, like while you're teaching: S.dnd = {kind, since, until}. */
+export const dndWindow = (t, S) => S.dnd && S.dnd.since <= t && t < (S.dnd.until || 0) ? [S.dnd.since, S.dnd.until] : null;
+export function inQuiet(t, S) { return !!dndWindow(t, S) || (!!S.quiet && !!sleepWindow(t, S)); }
+function quietEnd(t, S) { const d = dndWindow(t, S); if (d) return d[1]; const w = sleepWindow(t, S); return w ? w[1] : t + MIN; }
 const gridAfter = (a, after, g) => a > after ? a : a + Math.ceil((after - a + 1) / g) * g;
 function skipQuiet(t, a, g, S) {
   for (let i = 0; i < 50 && inQuiet(t, S); i++) t = gridAfter(a, quietEnd(t, S) - 1, g);
@@ -174,10 +179,13 @@ export function nextReminder(it, after, S) {
 function countRings(a, until, g, S) {
   if (until < a) return 0;
   let n = Math.floor((until - a) / g) + 1;
-  if (!S.quiet) return n;
-  let d = addDays(dayStart(a, S.tz) + 12 * HOUR, -1, S.tz);
+  let d = S.quiet ? addDays(dayStart(a, S.tz) + 12 * HOUR, -1, S.tz) : Infinity;
   for (let i = 0; i < 400 && d <= until + DAY; i++, d = addDays(d, 1, S.tz)) {
     const ws = Math.max(sleepOn(d, S), a), we = Math.min(wakeOn(addDays(d, 1, S.tz), S), until + 1);
+    if (we > ws) n -= Math.max(0, Math.ceil((we - a) / g) - Math.ceil((ws - a) / g));
+  }
+  if (S.dnd && S.dnd.until > a && S.dnd.since <= until) {  // reminders skipped while teaching don't count either
+    const ws = Math.max(S.dnd.since, a), we = Math.min(S.dnd.until, until + 1);
     if (we > ws) n -= Math.max(0, Math.ceil((we - a) / g) - Math.ceil((ws - a) / g));
   }
   return Math.max(0, n);

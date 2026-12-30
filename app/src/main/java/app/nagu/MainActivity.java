@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -41,6 +42,8 @@ public class MainActivity extends Activity {
     private LinearLayout offline;
     private boolean loaded = false;
     private String pendingJs = null;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -122,6 +125,12 @@ public class MainActivity extends Activity {
 
     /** The widget, the tile or the bubble asked to add a task. */
     private void handle(Intent intent) {
+        if (intent != null && intent.getBooleanExtra("chat", false)) {  // tapped one of Nagu's texts
+            intent.removeExtra("chat");
+            Chat.seen(this);
+            js("location.hash = '#chat'");
+            return;
+        }
         if (intent == null || !intent.hasExtra("add")) return;
         String text = intent.getStringExtra("add");
         intent.removeExtra("add");
@@ -219,6 +228,28 @@ public class MainActivity extends Activity {
     }
 
     /** What the web app can ask the phone to do. It only runs on Nagu's own page (other links open in the browser). */
+    private void say(String text, boolean kid) {
+        if (text.isEmpty()) return;
+        if (tts != null && ttsReady) { speakNow(text, kid); return; }
+        if (tts != null) tts.shutdown();
+        tts = new TextToSpeech(this, status -> {
+            ttsReady = status == TextToSpeech.SUCCESS;
+            if (ttsReady) speakNow(text, kid);
+        });
+    }
+
+    private void speakNow(String text, boolean kid) {
+        tts.setPitch(kid ? 1.8f : 1.0f);
+        tts.setSpeechRate(kid ? 1.1f : 1.0f);
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "say");
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) { tts.shutdown(); tts = null; }
+        super.onDestroy();
+    }
+
     private final class Bridge {
         @JavascriptInterface
         public void setToken(String t) {
@@ -264,6 +295,16 @@ public class MainActivity extends Activity {
                 if (on) BubbleService.start(MainActivity.this); else BubbleService.stop(MainActivity.this);
             });
         }
+
+        /** Nagu talks: a stubborn little kid's voice (high and quick), or a grown-up one. */
+        @JavascriptInterface
+        public void say(String text, boolean kid) {
+            final String t = text == null ? "" : text;
+            runOnUiThread(() -> MainActivity.this.say(t, kid));
+        }
+
+        @JavascriptInterface
+        public void chatSeen() { Chat.seen(MainActivity.this); }
 
         @JavascriptInterface
         public String oldTasks() { return Store.oldItems(MainActivity.this); }

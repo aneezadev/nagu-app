@@ -1,6 +1,7 @@
 // Nagu web app: your reminders on any phone or laptop, synced with your account.
 import * as L from './logic.js';
 import { face } from './face.js';
+import * as C from './chat.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -63,7 +64,7 @@ async function sync() {
     st.last = d.now; st.online = true;
   } catch (e) { st.online = false; }
   syncing = false; persist(); render();
-  if (again) { again = false; sync(); }
+  if (again) { again = false; sync(); } else chatSync();
 }
 function save(it) { it.upd = Date.now(); st.items.set(it.id, it); st.outbox.add(it.id); persist(); render(); sync(); }
 function saveS(patch) { st.rawS = { ...st.rawS, ...patch, upd: Date.now() }; st.S = L.settingsOf(st.rawS); st.sDirty = true; persist(); render(); sync(); }
@@ -75,7 +76,16 @@ const soundPill = () => { $('#soundPill').hidden = !(S().sound && (!AC || AC.sta
 function tone(f, t, len, vol, type) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + len + .02); }
 function ring(lv = 0) { if (!S().sound || !AC || AC.state !== 'running') return; const n = [3, 5, 8, 12][lv] || 3, t0 = AC.currentTime + .02, vol = [.12, .16, .2, .24][lv] || .15; for (let i = 0; i < n; i++) tone(i % 2 ? 660 : (lv > 2 ? 1100 : 880), t0 + i * .17, .14, vol, lv > 1 ? 'square' : 'triangle'); }
 function chime() { if (!S().sound || !AC || AC.state !== 'running') return; [523, 659, 784, 1047].forEach((f, i) => tone(f, AC.currentTime + .03 + i * .11, .3, .18, 'triangle')); }
-function speak(text) { if (!S().voice || !text) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text)); u.rate = 1.05; speechSynthesis.speak(u); } catch (e) { } }
+// Nagu talks like a stubborn little kid: a high, quick voice (or a grown-up one, if you pick that in Settings).
+let VOICES = [];
+try { const lv = () => { VOICES = speechSynthesis.getVoices(); }; lv(); speechSynthesis.addEventListener('voiceschanged', lv); } catch (e) { }
+const kidV = () => { const en = VOICES.filter(v => /^en/i.test(v.lang)); return en.find(v => /child|kid|junior/i.test(v.name)) || en.find(v => /female|samantha|zira|aria|jenny|libby|sonia|karen|tessa|moira|fiona|victoria|salli|ivy/i.test(v.name)) || en[0] || null; };
+function speak(text, force) {
+  if ((!S().voice && !force) || !text) return;
+  const kid = S().kidVoice !== false;
+  if (NATIVE && NATIVE.say) { nativeCall('say', String(text), kid); return; }
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text)); u.rate = kid ? 1.12 : 1.02; u.pitch = kid ? 1.9 : 1; const v = kid ? kidV() : null; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { }
+}
 
 // ---------- the nag ----------
 const N = { id: null, flash: null, lastCheck: Date.now() };
@@ -286,7 +296,7 @@ function renderNow(now) {
   pushNotice();
 }
 function renderDaily(now) {
-  const s = S(), hs = all('habit'), ws = L.addDays(L.dayStart(now, s.tz) + 12 * L.HOUR, -((L.weekday(now, s.tz) + 6) % 7), s.tz), tk = L.dayKey(now, s.tz);
+  const s = S(), hs = all('habit').filter(h => !h.subject), ws = L.addDays(L.dayStart(now, s.tz) + 12 * L.HOUR, -((L.weekday(now, s.tz) + 6) % 7), s.tz), tk = L.dayKey(now, s.tz);
   setHTML($('#habitList'), hs.length ? hs.map(h => {
     const hd = L.habitDay(h, now, s), k = L.streak(h, now, s); let status, mood = 'calm', btn = '';
     if (h.paused) { status = 'Paused'; mood = 'sleepy'; } else if (!hd.on) { status = 'Day off today'; mood = 'sleepy'; }
@@ -340,6 +350,8 @@ function renderSettings() {
   setTxt($('#acct'), st.user ? 'Logged in as ' + st.user.name : ''); put('#sName', s.name);
   $$('input[name=lvl]').forEach(r => { r.checked = r.value === s.level; });
   put('#sSound', !!s.sound, 'checked'); put('#sVoice', !!s.voice, 'checked'); put('#sQuiet', !!s.quiet, 'checked'); put('#sAsk', !!s.askSleep, 'checked');
+  put('#sMorning', s.morning || ''); put('#sCheck', !!s.checkins, 'checked'); put('#sCheckGap', String(s.checkGap || 60)); put('#sStudent', s.student || ''); put('#sStudyTime', s.studyTime || ''); put('#sStudyUntil', s.studyUntil || '');
+  $$('input[name=vk]').forEach(r => { r.checked = (r.value === 'kid') === (s.kidVoice !== false); });
   put('#sSleep', s.usualSleep); put('#sWake', s.usualWake); put('#sGap', String(s.prayerGap)); put('#sHanafi', !!s.hanafi, 'checked');
   const nk = L.nightKeyNow(Date.now(), s), n = s.nights[nk];
   setTxt($('#tonight'), n ? `Tonight: sleep ${n.sleep}, wake ${n.wake}.` : `Tonight: not set yet, so I'm using your usual ${s.usualSleep} to ${s.usualWake}.`);
@@ -365,12 +377,13 @@ function renderPhone() {
 function render() {
   const now = Date.now();
   try {
-    if (view === 'now') renderNow(now); else if (view === 'daily') renderDaily(now); else if (view === 'report') renderReport(now); else renderSettings();
+    if (view === 'now') renderNow(now); else if (view === 'chat') renderChat(now); else if (view === 'daily') { renderTT(now); renderDaily(now); } else if (view === 'report') { renderReport(now); renderDays(now); } else renderSettings();
+    badge();
     setTxt($('#syncPill'), !st.token ? 'Not logged in' : st.online ? (st.outbox.size ? 'Saving…' : 'Synced') : 'Offline, will sync later');
     soundPill();
   } catch (e) { console.error(e); }
 }
-function route() { const h = location.hash.slice(1); view = ['now', 'daily', 'report', 'settings'].includes(h) ? h : 'now'; $$('.view').forEach(v => { v.hidden = v.id !== 'v-' + view; }); $$('nav.tabs a').forEach(a => a.dataset.v === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); render(); }
+function route() { const h = location.hash.slice(1); const was = view; view = ['now', 'chat', 'daily', 'report', 'settings'].includes(h) ? h : 'now'; document.body.dataset.view = view; if (view === 'chat' && was !== 'chat') { ch.shown = 0; chatSync(); } $$('.view').forEach(v => { v.hidden = v.id !== 'v-' + view; }); $$('a[data-v]').forEach(a => a.dataset.v === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); render(); }
 
 // ---------- reminders when the app is closed (Web Push) ----------
 let reg = null;
@@ -422,7 +435,7 @@ async function doLogin(create) {
   } catch (e) { setTxt($('#lerr'), e.message); }
   $('#lgo').disabled = $('#lnew').disabled = false;
 }
-function logoutLocal() { st.token = ''; st.user = null; st.items.clear(); st.outbox.clear(); st.last = 0; idbSet('token', ''); persist(); nativeCall('setToken', ''); showLogin(); render(); }
+function logoutLocal() { chReset(); st.token = ''; st.user = null; st.items.clear(); st.outbox.clear(); st.last = 0; idbSet('token', ''); persist(); nativeCall('setToken', ''); showLogin(); render(); }
 /** Tasks saved in the old, offline version of the Android app: offer once to move them into the account. */
 async function offerOld() {
   if (!NATIVE || !st.token) return;
@@ -440,10 +453,10 @@ async function offerOld() {
 }
 
 // ---------- voice typing ----------
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, recBase = '';
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, recBase = '', chatVoice = false, crec = null;
 const HAS_MIC = !!SR || !!(NATIVE && NATIVE.voice);
 function startDict() {
-  if (NATIVE && NATIVE.voice) { recBase = $('#q').value.trim(); nativeCall('voice'); return; }
+  if (NATIVE && NATIVE.voice) { chatVoice = false; recBase = $('#q').value.trim(); nativeCall('voice'); return; }
   if (!SR) return;
   if (rec) { try { rec.stop(); } catch (e) { } return; }
   rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = true; recBase = $('#q').value.trim(); viaVoice = true;
@@ -499,16 +512,187 @@ $('#setTonight').onclick = () => { openSheet({ text: 'tomorrow' }); $('#nightBox
 $('#logout').onclick = async () => { const sub = await pushSub(); try { await api('/logout', { method: 'POST', body: { endpoint: sub && sub.endpoint } }); } catch (e) { } try { if (sub) await sub.unsubscribe(); } catch (e) { } logoutLocal(); };
 $('#pushBtn').onclick = $('#pushBtn2').onclick = enablePush;
 $('#testPush').onclick = async () => { try { const r = await api('/test-push', { method: 'POST', body: {} }); toast(r.sent ? 'Test reminder sent. It should arrive in a few seconds.' : 'No device got it. Turn reminders off and on again.', r.sent ? 'proud' : 'nudge'); } catch (e) { toast(e.message, 'angry'); } };
+// chat, timetable and chat settings
+$('#chatForm').addEventListener('submit', e => { e.preventDefault(); const t = $('#chatIn').value; $('#chatIn').value = ''; sendChat(t); });
+document.addEventListener('click', e => {
+  const q = e.target.closest('[data-quick]'); if (q) { sendChat(q.dataset.quick); return; }
+  const sy = e.target.closest('[data-say]'); if (sy) { const m = ch.msgs.get(sy.dataset.say); if (m) speak(m.text, true); return; }
+  if (e.target.closest('#chatMore')) { ch.show += 120; render(); return; }
+  const tt = e.target.closest('[data-tt]');
+  if (tt) { const h = st.items.get(tt.dataset.tt); if (!h) return; const d = +tt.dataset.d, ds = new Set(Array.isArray(h.days) ? h.days : L.ALLD); if (ds.has(d)) ds.delete(d); else ds.add(d); save({ ...h, days: [...ds].sort() }); return; }
+  const te = e.target.closest('[data-tt-edit]'); if (te) openSheet({ editId: te.dataset.ttEdit });
+});
+$('#chatMic').onclick = () => {
+  if (NATIVE && NATIVE.voice) { chatVoice = true; nativeCall('voice'); return; }
+  if (!SR) return;
+  if (crec) { try { crec.stop(); } catch (e) { } return; }
+  crec = new SR(); crec.lang = navigator.language || 'en-US'; crec.interimResults = true;
+  crec.onresult = ev => { let t = ''; for (const r of ev.results) t += r[0].transcript; $('#chatIn').value = t; };
+  crec.onend = crec.onerror = () => { crec = null; $('#chatMic').classList.remove('on'); const t = $('#chatIn').value.trim(); if (t) { $('#chatIn').value = ''; sendChat(t, true); } };
+  $('#chatMic').classList.add('on'); try { crec.start(); } catch (e) { crec = null; }
+};
+$('#ttAdd').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#ttName').value.trim().slice(0, 40), s = S();
+  if (!name) { $('#ttName').focus(); return; }
+  if (subjects().some(h => h.title.toLowerCase() === name.toLowerCase())) { toast(`You already have ${name}!`, 'nudge'); return; }
+  save({ id: newId(), title: name, kind: 'habit', subject: true, cat: 'study', every: 15, time: s.studyTime, until: s.studyUntil || '', days: [], log: {}, createdAt: Date.now() });
+  $('#ttName').value = ''; toast(`Added ${name}! Now tap the days you'll study it.`, 'calm');
+});
+$('#sMorning').addEventListener('change', e => saveS({ morning: e.target.value || '' }));
+$('#sCheck').addEventListener('change', e => saveS({ checkins: e.target.checked }));
+$('#sCheckGap').addEventListener('change', e => saveS({ checkGap: +e.target.value || 60 }));
+$('#sStudent').addEventListener('change', e => saveS({ student: e.target.value.trim().slice(0, 30) || 'Qudsia' }));
+$('#sStudyTime').addEventListener('change', e => { if (e.target.value) setStudy({ studyTime: e.target.value }); });
+$('#sStudyUntil').addEventListener('change', e => setStudy({ studyUntil: e.target.value || '' }));
+$$('input[name=vk]').forEach(r => r.addEventListener('change', () => saveS({ kidVoice: r.value === 'kid' })));
+$('#voiceTest').onclick = () => { unlock(); speak(S().kidVoice !== false ? "Hiii! It's me, Nagu! Did you study today? Don't lie to me!" : "Hello, I'm Nagu. Did you study today?", true); };
 addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { sync(); tick(); } });
 addEventListener('online', sync);
+
+// ---------- chat with Nagu: he texts you on his own, and you text back ----------
+const CH_KEY = 'nagu.chat', SAY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>';
+const ch = { msgs: new Map(), cursor: 0, out: [], seen: 0, show: 120, shown: 0 };
+try {
+  const o = JSON.parse(localStorage.getItem(CH_KEY) || '{}');
+  Object.assign(ch, { cursor: o.cursor || 0, out: o.out || [], seen: o.seen || 0 });
+  for (const m of o.msgs || []) ch.msgs.set(m.id, m);
+} catch (e) { /* fresh chat */ }
+const chList = () => [...ch.msgs.values()].sort((a, b) => a.t - b.t || (a.who === 'me' ? -1 : 1));
+const chSave = () => { try { localStorage.setItem(CH_KEY, JSON.stringify({ cursor: ch.cursor, out: ch.out, seen: ch.seen, msgs: chList().slice(-600) })); } catch (e) { } };
+const chReset = () => { ch.msgs.clear(); ch.cursor = 0; ch.out = []; ch.seen = 0; chSave(); };
+const unread = () => chList().filter(m => m.who === 'nagu' && m.t > ch.seen).length;
+function badge() {
+  const n = view === 'chat' && !document.hidden ? 0 : unread(), b = $('#chatBadge');
+  b.hidden = !n; setTxt(b, !n ? '' : n > 9 ? '9+' : n);
+}
+function pop() { if (NATIVE || !S().sound || !AC || AC.state !== 'running') return; const t = AC.currentTime + .02; tone(988, t, .12, .15, 'sine'); tone(1480, t + .1, .25, .15, 'sine'); try { navigator.vibrate && navigator.vibrate(40); } catch (e) { } }
+function chApply(d, voice) {
+  for (const m of d.messages || []) ch.msgs.set(m.id, m);
+  let touched = false;
+  if (d.settings && (d.settings.upd || 0) > (st.rawS.upd || 0)) { st.rawS = d.settings; st.S = L.settingsOf(st.rawS); st.sDirty = false; touched = true; }
+  for (const it of d.items || []) { const cur = st.items.get(it.id); if (!cur || (it.upd || 0) >= (cur.upd || 0)) { st.items.set(it.id, it); touched = true; } }
+  if (touched) { persist(); nativeCall('changed'); }
+  const rp = (d.messages || []).find(m => m.who === 'nagu');
+  if (rp) { ch.seen = Math.max(ch.seen, rp.t); if (voice) speak(rp.text, true); }
+}
+let chBusy = false, chAgain = false;
+async function chatSync() {
+  if (!st.token) return;
+  if (chBusy) { chAgain = true; return; }
+  chBusy = true;
+  try {
+    while (ch.out.length) { const o = ch.out[0]; const d = await api('/chat', { method: 'POST', body: { id: o.id, text: o.text } }); ch.out.shift(); chApply(d, o.voice); }
+    const first = !ch.cursor, d = await api('/chat?since=' + (ch.cursor || 0));
+    const fresh = d.messages.filter(m => !ch.msgs.has(m.id));
+    for (const m of d.messages) ch.msgs.set(m.id, m);
+    ch.cursor = d.cursor || ch.cursor;
+    if (first && !ch.seen) ch.seen = Date.now() - 20 * MIN;
+    const news = fresh.filter(m => m.who === 'nagu' && m.kind !== 'reply' && m.t > ch.seen && m.t > Date.now() - 20 * MIN);
+    if (news.length) heard(news[news.length - 1]);
+  } catch (e) { }
+  chBusy = false; chSave(); render();
+  if (chAgain) { chAgain = false; chatSync(); }
+}
+function heard(m) {
+  pop();
+  if (view === 'chat' && !document.hidden) { ch.seen = Math.max(ch.seen, m.t); return; }
+  toast(m.text, m.kind === 'nudge' ? 'angry' : 'nudge', { label: 'Reply', fn: () => { location.hash = '#chat'; } });
+}
+function sendChat(text, voice) {
+  text = String(text || '').trim().slice(0, 500);
+  if (!text || !st.token) return;
+  const id = 'c' + newId().slice(1);
+  ch.msgs.set(id, { id, t: Date.now(), who: 'me', text, kind: 'pending', cat: null, quick: [], pending: true });
+  ch.out.push({ id, text, voice: !!voice });
+  chSave(); render(); chatSync();
+}
+const dayLab = ms => { const k = L.dayKey(ms, tz()), n = Date.now(); return k === L.dayKey(n, tz()) ? 'Today' : k === L.dayKey(n - DAY, tz()) ? 'Yesterday' : new Date(ms).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short', timeZone: tz() }); };
+const bubMood = (m, prev) => m.kind === 'nudge' ? 'angry' : m.kind === 'morning' ? 'sleepy' : m.kind === 'checkin' ? 'nudge'
+  : prev && prev.who === 'me' ? (prev.cat === 'scroll' ? 'angry' : prev.cat === 'study' || ['done', 'morning', 'home'].includes(prev.kind) ? 'proud' : 'calm') : 'calm';
+const gapText = g => g % 60 ? (g < 60 ? g + ' min' : (g / 60).toFixed(1).replace('.0', '') + ' hours') : g === 60 ? 'hour' : g / 60 + ' hours';
+function renderChat(now) {
+  const s = S(), list = chList(), dnd = L.dndWindow(now, s);
+  setTxt($('#chatStatus'), dnd ? `Shh! You're teaching ${s.student || 'Qudsia'}, so I'm quiet till you're home.`
+    : [s.morning ? 'Good morning text at ' + specText(s.morning) : '', s.checkins ? `asks what you're doing every ${gapText(s.checkGap || 60)}` : ''].filter(Boolean).join(' · ') || 'Here when you want to talk.');
+  const view_ = list.slice(-ch.show);
+  let h = list.length > view_.length ? `<button type="button" class="cmore" id="chatMore">Show older messages</button>` : '', lastK = '';
+  view_.forEach((m, i) => {
+    const k = L.dayKey(m.t, tz()), next = view_[i + 1];
+    if (k !== lastK) { h += `<div class="cday"><span>${esc(dayLab(m.t))}</span></div>`; lastK = k; }
+    if (m.who === 'nagu') {
+      const tail = !next || next.who !== 'nagu' || L.dayKey(next.t, tz()) !== k;
+      h += `<div class="bub nagu${tail ? ' tail' : ''}"><div class="bface">${tail ? face(bubMood(m, view_[i - 1]), 'still') : ''}</div><div class="btxt"><p>${esc(m.text)}</p><span class="bt">${esc(fmtT(m.t))}<button type="button" class="bsay" data-say="${esc(m.id)}" aria-label="Hear Nagu say this">${SAY_ICON}</button></span></div></div>`;
+    } else h += `<div class="bub me${m.pending ? ' pending' : ''}"><div class="btxt"><p>${esc(m.text)}</p><span class="bt">${m.pending ? (st.online ? 'Sending…' : 'Waiting for internet') : esc(fmtT(m.t))}</span></div></div>`;
+  });
+  if (!list.length) h = `<div class="cempty"><div class="cface">${face('calm')}</div><h2>Hiii! I'm Nagu.</h2><p>Tell me what you're doing and I'll keep you on track. I'll text you myself too, every day, starting with good morning.</p></div>`;
+  setHTML($('#chatList'), h);
+  const last = list[list.length - 1], q = last && last.who === 'nagu' && last.quick && last.quick.length && now - last.t < 6 * L.HOUR ? last.quick : list.length ? C.askChips(s) : ['Good morning!', 'Hi Nagu', ...C.askChips(s).slice(0, 3)];
+  setHTML($('#chatQuick'), q.map(x => `<button type="button" class="chip" data-quick="${esc(x)}">${esc(x)}</button>`).join(''));
+  if (list.length !== ch.shown) { const entering = !ch.shown; ch.shown = list.length; requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: entering ? 'auto' : 'smooth' })); }
+  if (!document.hidden && last) { const was = ch.seen; ch.seen = Math.max(ch.seen, ...list.filter(m => m.who === 'nagu').map(m => m.t), 0); if (ch.seen !== was || !ch.told) { ch.told = true; nativeCall('chatSeen'); } }
+}
+
+// ---------- study timetable: subjects are habits on the days you pick ----------
+const WEEK = [1, 2, 3, 4, 5, 6, 0], TT_COL = ['var(--tapeC)', 'var(--tapeD)', 'var(--tapeA)', 'var(--tapeB)', 'var(--tapeE)'];
+const OK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const NO_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+const subjects = () => all('habit').filter(h => h.subject).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+const weekStart = (now, s) => L.addDays(L.dayStart(now, s.tz) + 12 * L.HOUR, -((L.weekday(now, s.tz) + 6) % 7), s.tz);
+function renderTT(now) {
+  const s = S(), subs = subjects(), ws = weekStart(now, s), tk = L.dayKey(now, s.tz), twd = L.weekday(now, s.tz);
+  const head = `<div class="ttc tth"></div>` + WEEK.map(d => `<div class="ttc tth${d === twd ? ' now' : ''}">${L.DAYN[d].slice(0, 3)}</div>`).join('');
+  const rows = subs.map((h, i) => `<button type="button" class="ttc ttn" data-tt-edit="${esc(h.id)}" style="--tc:${TT_COL[i % TT_COL.length]}" aria-label="Edit ${esc(h.title)}">${esc(h.title)}</button>` + WEEK.map((d, j) => {
+    const x = L.habitDay(h, L.addDays(ws, j, s.tz), s), on = (Array.isArray(h.days) ? h.days : L.ALLD).includes(d);
+    let cl = 'off', lab = 'not planned', ic = '';
+    if (on) { if (x.done) { cl = 'ok'; lab = 'studied'; ic = OK_ICON; } else if (x.on && x.k < tk) { cl = 'miss'; lab = 'skipped'; ic = NO_ICON; } else if (x.k === tk) { cl = 'today'; lab = 'planned today'; } else { cl = 'plan'; lab = 'planned'; } }
+    return `<button type="button" class="ttc ttd ${cl}" data-tt="${esc(h.id)}" data-d="${d}" aria-pressed="${on}" aria-label="${esc(h.title)} on ${L.DAYN[d]}: ${lab}">${ic}</button>`;
+  }).join('')).join('');
+  setHTML($('#ttGrid'), subs.length ? head + rows : `<p class="ttempty">No subjects yet. Add your first one below, then tap the days you'll study it.</p>`);
+  const todays = subs.filter(h => L.habitDay(h, now, s).on);
+  setHTML($('#ttToday'), !subs.length ? '' : todays.length ? `<h3>Today</h3>` + todays.map(h => {
+    const x = L.habitDay(h, now, s), k = L.streak(h, now, s);
+    return `<div class="ttrow"><div><b>${esc(h.title)}</b><span>${x.done ? 'Studied at ' + esc(fmtT(x.doneAt)) : now > x.end ? 'Missed today' : 'Not yet'}${k ? ` · ${k} day streak` : ''}</span></div>${x.done ? `<i class="ttok">${OK_ICON}</i>` : `<button type="button" class="go" data-act="done" data-id="${esc(h.id)}">Studied</button>`}</div>`;
+  }).join('') : `<p class="tip">No study planned today. Free day!</p>`);
+  setTxt($('#ttWhen'), subs.length ? `On planned days I remind you from ${specText(s.studyTime)}${s.studyUntil ? ' to ' + specText(s.studyUntil) : ''}. Tap a subject's name to rename or delete it.` : '');
+}
+function setStudy(patch) {
+  saveS(patch);
+  const s = S();
+  for (const h of subjects()) if (h.time !== s.studyTime || (h.until || '') !== (s.studyUntil || '')) save({ ...h, time: s.studyTime, until: s.studyUntil || '' });
+}
+
+// ---------- "Your days": what you told Nagu, hour by hour ----------
+function renderDays(now) {
+  const s = S(), msgs = chList(), tk = L.dayKey(now, s.tz), tot = {}; let asked = 0, ans = 0, used = 0;
+  const rows = Array.from({ length: 7 }, (_, i) => {
+    const day = L.addDays(R.ws + 12 * L.HOUR, i, s.tz), k = L.dayKey(day, s.tz), lab = L.DAYN[L.weekday(day, s.tz)].slice(0, 3);
+    if (k > tk) return `<div class="drow"><div class="dlab"><b>${lab}</b></div><p class="dnone">Not yet</p></div>`;
+    const r = C.dayReport(msgs, s, day, now), any = r.wake || r.asked || r.slots.some(x => x.cat !== 'none');
+    if (!any) return `<div class="drow"><div class="dlab"><b>${lab}</b></div><p class="dnone">No chat with Nagu</p></div>`;
+    used++; asked += r.asked; ans += r.answered;
+    for (const [c, n] of Object.entries(r.hours)) tot[c] = (tot[c] || 0) + n;
+    return `<div class="drow"><div class="dlab"><b>${lab}</b>${r.wake ? `<small>up ${esc(fmtT(r.wake))}</small>` : ''}</div><div class="dstrip">${r.slots.map(x => `<i class="ds ${x.cat}" title="${esc(fmtT(x.t))}: ${esc(C.ACTS[x.cat] || 'No answer')}"></i>`).join('')}</div></div>`;
+  });
+  setHTML($('#dRows'), rows.join(''));
+  const hr = c => (tot[c] || 0) + 'h', rate = asked ? Math.round(ans / asked * 100) : null;
+  setHTML($('#dFigs'), [['study', 'studying'], ['teach', 'teaching'], ['work', 'Facebook & jobs'], ['scroll', 'scrolling']].map(([c, n]) => `<div class="fig"><b>${hr(c)}</b><span>${n}</span></div>`).join('') + `<div class="fig"><b>${rate == null ? '—' : rate + '%'}</b><span>check-ins answered</span></div>`);
+  setHTML($('#dLegend'), ['study', 'teach', 'work', 'eat', 'break', 'scroll', 'other', 'none'].map(c => `<span><i class="ds ${c}"></i>${esc(c === 'none' ? 'No answer' : C.ACTS[c])}</span>`).join(''));
+  const st_ = tot.study || 0, sc = tot.scroll || 0;
+  setTxt($('#dTalk'), !used ? "I don't know what you did this week because we didn't chat! Answer my check-ins, okay?"
+    : sc > st_ ? `You scrolled ${sc}h and studied only ${st_}h. Nooo! More studying next week, pleeease.`
+    : rate != null && rate < 50 ? `You ignored half my check-ins. Rude! I'm still watching you.`
+    : st_ >= 5 ? `${st_} hours of studying! I'm sooo proud of you!`
+    : `Not bad! ${st_}h studying and ${tot.teach || 0}h teaching ${s.student || 'Qudsia'}. Let's beat it next week!`);
+}
 
 // ---------- start ----------
 $('#brandFace').innerHTML = face('calm', 'still'); $('#nFace2').innerHTML = face('nudge', 'still');
 $$('.lvface').forEach(el => { el.innerHTML = face(el.dataset.m, 'still'); });
 $$('.needs-mic').forEach(el => { el.hidden = !HAS_MIC; }); $$('.no-mic').forEach(el => { el.hidden = HAS_MIC; });
 // Called by the Android app: spoken text, the widget's add button, the back button, and the phone settings card.
-window.naguVoice = text => { if ($('#sheet').hidden) openSheet(); viaVoice = true; $('#q').value = (recBase ? recBase + ' ' : '') + String(text || ''); onQ(); };
+window.naguVoice = text => { if (chatVoice) { chatVoice = false; const t = String(text || '').trim(); if (t) sendChat(t, true); return; } if ($('#sheet').hidden) openSheet(); viaVoice = true; $('#q').value = (recBase ? recBase + ' ' : '') + String(text || ''); onQ(); };
 window.naguAdd = text => { if ($('#login').hidden) openSheet({ text: String(text || '') }); };
 window.naguBack = () => { if (!$('#nag').hidden) return true; if (!$('#ask').hidden) { $('#askNo').click(); return true; } if (!$('#sheet').hidden) { closeSheet(); return true; } if (view !== 'now') { location.hash = '#now'; return true; } return false; };
 window.naguPhone = () => renderPhone();
@@ -518,8 +702,9 @@ if (NATIVE && st.token) { nativeCall('setToken', st.token); setTimeout(offerOld,
 showLogin(); route();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(r => { reg = r; pushCheck(); }).catch(() => { });
-  navigator.serviceWorker.addEventListener('message', e => { const m = e.data || {}; if (m.type === 'sync' || m.type === 'push') sync(); if (m.type === 'open' && m.id) { sync().then(() => { const d = st.items.get(m.id); if (d && L.live(d, Date.now(), S())) alarm(d); }); } });
+  navigator.serviceWorker.addEventListener('message', e => { const m = e.data || {}; if (m.type === 'sync' || m.type === 'push') sync(); if (m.type === 'chat') { location.hash = '#chat'; chatSync(); } if (m.type === 'open' && m.id) { sync().then(() => { const d = st.items.get(m.id); if (d && L.live(d, Date.now(), S())) alarm(d); }); } });
 }
 const qp = new URLSearchParams(location.search).get('nag');
 sync().then(() => { if (qp) { const d = st.items.get(qp); if (d && L.live(d, Date.now(), S())) alarm(d); history.replaceState(null, '', '/' + location.hash); } });
-setInterval(tick, 5000); setInterval(sync, 30000);
+setInterval(tick, 5000); setInterval(sync, 30000); setInterval(() => { if (view === 'chat' && !document.hidden) chatSync(); }, 10000);
+if (location.hash === '#chat') history.replaceState(null, '', '/#chat');

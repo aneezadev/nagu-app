@@ -58,6 +58,20 @@ public final class Nagger {
         }
     }
 
+    /** Nagu's next text: an exact alarm, but not shown as an alarm clock. */
+    static void setMsgAlarm(Context c, long at) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am == null) return;
+        PendingIntent pi = firePi(c, Plan.MSG_ID, at);
+        long t = Math.max(at, System.currentTimeMillis() + 1000);
+        try {
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
+        }
+    }
+
     static void cancelAlarm(Context c, String id) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         if (am != null) am.cancel(firePi(c, id, 0));
@@ -83,6 +97,7 @@ public final class Nagger {
         nm.createNotificationChannel(loud);
         nm.createNotificationChannel(quiet);
         nm.createNotificationChannel(bub);
+        Chat.channel(c);
     }
 
     static Intent nagIntent(Context c, Plan.P p, int lv, String say, String meta) {

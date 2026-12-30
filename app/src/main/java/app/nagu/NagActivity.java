@@ -184,6 +184,9 @@ public class NagActivity extends Activity {
                 @Override public void onDone(String u) { if (ringAfter) h.post(NagActivity.this::ringNow); }
                 @Override public void onError(String u) { if (ringAfter) h.post(NagActivity.this::ringNow); }
             });
+            boolean kid = Plan.kidVoice(this);  // a stubborn little kid, unless you picked the grown-up voice
+            tts.setPitch(kid ? 1.8f : 1.0f);
+            tts.setSpeechRate(kid ? 1.1f : 1.0f);
             Bundle params = new Bundle();
             params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM);
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "nag");

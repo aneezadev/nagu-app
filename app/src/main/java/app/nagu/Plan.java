@@ -70,6 +70,49 @@ final class Plan {
 
     static String name(Context c) { return obj(prefs(c).getString("plan", "{}")).optString("name", ""); }
 
+    static boolean kidVoice(Context c) { return obj(prefs(c).getString("plan", "{}")).optBoolean("kidVoice", true); }
+
+    // ---------- Nagu's own texts ----------
+    static final String MSG_ID = "__msg";
+
+    /** Nagu's planned texts (and ones the server already sent) that this phone hasn't shown yet, oldest first. */
+    private static List<JSONObject> msgsDue(Context c, long from) {
+        JSONObject plan = obj(prefs(c).getString("plan", "{}"));
+        Set<String> shown = prefs(c).getStringSet("shownMsgs", Collections.emptySet());
+        List<JSONObject> out = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        for (String k : new String[]{"recent", "msgs"}) {
+            JSONArray a = plan.optJSONArray(k);
+            if (a == null) continue;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject m = a.optJSONObject(i);
+                if (m == null) continue;
+                String id = m.optString("id");
+                if (id.isEmpty() || shown.contains(id) || m.optLong("t") < from || !ids.add(id)) continue;
+                out.add(m);
+            }
+        }
+        Collections.sort(out, (x, y) -> Long.compare(x.optLong("t"), y.optLong("t")));
+        return out;
+    }
+
+    /** The texts alarm went off: show what's due now (missed ones up to 15 min late too). */
+    static void fireMsgs(Context c) {
+        long now = System.currentTimeMillis();
+        List<JSONObject> due = new ArrayList<>();
+        synchronized (Plan.class) {
+            for (JSONObject m : msgsDue(c, now - 15 * MIN)) if (m.optLong("t") <= now + 30_000) due.add(m);
+            if (!due.isEmpty()) {
+                Set<String> shown = new HashSet<>(prefs(c).getStringSet("shownMsgs", Collections.emptySet()));
+                if (shown.size() > 300) shown.clear();
+                for (JSONObject m : due) shown.add(m.optString("id"));
+                prefs(c).edit().putStringSet("shownMsgs", shown).apply();
+            }
+        }
+        if (!due.isEmpty()) Chat.nagu(c, due);
+        scheduleAll(c);
+    }
+
     static boolean loaded(Context c) { return prefs(c).getLong("planAt", 0) > 0; }
 
     private static P parse(JSONObject o) {
@@ -162,6 +205,8 @@ final class Plan {
         }
         for (String id : was) if (!keep.contains(id)) { Nagger.cancelAlarm(c, id); Nagger.silence(c, id); }
         prefs(c).edit().putStringSet("scheduled", keep).apply();
+        List<JSONObject> ms = msgsDue(c, now - 15 * MIN);
+        if (!ms.isEmpty()) Nagger.setMsgAlarm(c, ms.get(0).optLong("t")); else Nagger.cancelAlarm(c, MSG_ID);
         NaguWidget.updateAll(c);
         BubbleService.refresh();
     }
@@ -169,6 +214,8 @@ final class Plan {
     /** Logged out: forget the plan and stop every alarm. */
     static synchronized void clear(Context c) {
         for (String id : prefs(c).getStringSet("scheduled", Collections.emptySet())) { Nagger.cancelAlarm(c, id); Nagger.silence(c, id); }
+        Nagger.cancelAlarm(c, MSG_ID);
+        Chat.seen(c);
         prefs(c).edit().clear().apply();
         NaguWidget.updateAll(c);
         BubbleService.refresh();
@@ -240,6 +287,7 @@ final class Plan {
         if (Api.token(c).isEmpty()) return false;
         try {
             flush(c);
+            Chat.flush(c);
             JSONObject d = Api.get(c, "/api/plan", timeoutMs);
             synchronized (Plan.class) {
                 SharedPreferences sp = prefs(c);
